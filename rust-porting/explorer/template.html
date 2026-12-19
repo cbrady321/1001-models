@@ -309,7 +309,7 @@ function drawGap() {
 function draw() {
   const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight;
   if (!W || !rows.length) return;
-  const narrow = W < 560, ml = narrow ? 52 : 64, mr = narrow ? 30 : 118, mt = 34, mb = 46;
+  const narrow = W < 560, ml = narrow ? 70 : 84, mr = narrow ? 30 : 118, mt = 34, mb = 46;
   const sx = y => ml + (y - X0) / (X1 - X0) * (W - ml - mr);
   // The y-axis is what a full port could cut: every bill-space value v is drawn at v * sh.
   const sh = share(), CY0 = 10, CY1 = 200000;
@@ -328,8 +328,9 @@ function draw() {
     if (!narrow && t > CY0) s += `<text class="tick sub" x="${ml - 8}" y="${y + 15}" text-anchor="end">${money(t * kloc())}</text>`;
   }
   for (let y = X0; y <= X1; y += narrow ? 4 : 2) s += `<text class="tick" x="${sx(y)}" y="${bot + 22}" text-anchor="${y === X1 ? 'end' : 'middle'}">${y}</text>`;
-  s += `<text class="ttl" x="${ml}" y="${top - 12}">${narrow ? `What a port could cut each year, per 1,000 lines of ${LANG[$('lang').value]}` : `What a ${tn()} port could cut each year, per 1,000 lines of ${LANG[$('lang').value]}; grey: whole service`}</text>`;
+  s += `<text class="ttl" x="${ml}" y="${top - 12}">${narrow ? `What a port of ${LANG[$('lang').value]} could cut` : `What a ${tn()} port could cut each year, per 1,000 lines of ${LANG[$('lang').value]}; grey: whole service`}</text>`;
   s += `<text class="ttl" x="${(ml + W - mr) / 2}" y="${H - 4}" text-anchor="middle">Year you decide</text>`;
+  s += `<text class="ttl" transform="translate(14,${(top + bot) / 2}) rotate(-90)" text-anchor="middle">$ a year, per 1,000 lines of code</text>`;
   // Today.
   s += `<line x1="${sx(NOW)}" x2="${sx(NOW)}" y1="${top}" y2="${bot}" stroke="var(--ink)" stroke-width="1.5"/>`;
   s += `<text x="${sx(NOW) + 6}" y="${bot - 8}" class="ttl">now</text>`;
