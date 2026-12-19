@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en" data-page="{{slug}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{desc}}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1117);--ink:light-dark(#11151c,#e8ebf0);--mute:light-dark(#5a6270,#9aa3b2);--rule:light-dark(#dfe3ea,#2a303a);--panel:light-dark(#f4f6f9,#151a22);
+--blue:light-dark(#0a5cff,#5b8fff);--or:light-dark(#E8875F,#e08a64);--ortx:light-dark(#b5532a,#f0a583);--grey:light-dark(#c3c8d1,#4a5261)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1120px;margin:0 auto;padding:24px 20px 64px}
+nav{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin-bottom:30px}
+nav a{color:var(--mute);text-decoration:none}nav a:hover{color:var(--blue)}nav a[aria-current]{color:var(--ink);font-weight:600}
+h1{font-weight:800;font-size:clamp(24px,3.2vw,34px);line-height:1.15;margin:0 0 8px;text-wrap:balance}
+#sub{color:var(--mute);margin:0 0 18px;max-width:68ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:36px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+#chart svg{display:block;width:100%;height:auto;font-family:Figtree,system-ui,sans-serif}
+#foot{color:var(--mute);font-size:14px;margin:14px 0 0;max-width:70ch}
+#cta{display:none}
+form{background:var(--panel);border-radius:10px;padding:18px 18px 8px}
+form h2{font-size:17px;font-weight:800;margin:0 0 12px}
+.c{margin:0 0 16px}.c label,.c .l{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:600;margin-bottom:4px}
+.c output{color:var(--blue);font-weight:800;white-space:nowrap}
+.c small{display:block;color:var(--mute);font-size:13px;line-height:1.4}
+input[type=range]{width:100%;accent-color:#0a5cff;margin:4px 0;min-height:24px}
+select{width:100%;font:inherit;font-size:15px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:6px;padding:9px}
+.c label.k{justify-content:flex-start;font-weight:400;align-items:center;min-height:32px}
+button{font:inherit;font-size:14px;color:var(--blue);background:none;border:0;padding:6px 0 12px;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.how{border-top:1px solid var(--rule);margin-top:40px;padding-top:18px;max-width:72ch}.how h2{font-size:20px;font-weight:800;margin:0 0 8px}.how p{margin:0 0 10px}
+a{color:var(--blue)}
+/* Still: the picture the article uses. Open any page with #still to get it. */
+.still{color-scheme:light}.still main{width:680px;padding:20px 20px 16px;margin:0}.still nav,.still form,.still .how{display:none}.still .grid{display:block}
+.still h1{font-size:27px}.still #sub{font-size:16px;margin-bottom:14px}.still #foot{font-size:14px}.still #cta{display:block;color:var(--blue);font-weight:600;font-size:15px;margin:8px 0 0}
+</style>
+</head>
+<body><main>
+<nav aria-label="Models"><a href="../why-the-sums-flip/">Why the sums flip</a><a href="../language-share/">What your language wastes</a><a href="../language-tax/">Language tax</a><a href="../rust-or-c/">Rust or C</a><a href="../">Full explorer</a></nav>
+<div class="grid">
+<section><h1 id="title" aria-live="polite"></h1><p id="sub"></p><div id="chart"></div><p id="foot"></p><p id="cta">Try it with your own numbers &rarr;</p></section>
+<form id="ctl" onsubmit="return false"></form>
+</div>
+<section class="how" id="how"></section>
+</main>
+<script>
+/*MODEL*/
+const P = /*PARAMS*/null, M = PathModel(P), NOW = 2027;
+const $ = id => document.getElementById(id);
+const LANGS = {python: 'Python', node: 'Node', java: 'Java', csharp: 'C#', go: 'Go'};
+const WORK = {cpu_bound: 'CPU-heavy', memory_bound: 'Memory-heavy', mixed: 'Mixed', io_bound: 'Mostly waiting'};
+const EG = {cpu_bound: 'pipelines, bidding, encoding', memory_bound: 'caches, sessions, big heaps', mixed: 'most APIs and business services', io_bound: 'gateways, CRUD, database calls'};
+// AI pace: one doubling time in months sets everything, as band_from_doubling in model/assumptions.py.
+const FAST = pace(2.8), SLOW = pace(12);
+const shape = w => ({...P.SHAPES[w]});
+const sig = (v, n = 2) => v ? +v.toPrecision(n) : 0;
+const usd = (v, n = 2) => { const a = Math.abs(v), s = v < 0 ? '−$' : '$'; const r = sig(a, n);
+  return s + (r >= 1e6 ? +(r / 1e6).toFixed(2) + 'M' : r >= 1e4 ? +(r / 1e3).toFixed(1) + 'k' : r.toLocaleString('en-US')); };
+const lines = k => (k * 1000).toLocaleString('en-US');
+const when = y => { const f = y - Math.floor(y + 1e-9); return y <= NOW ? 'now' : (f < 1 / 3 ? 'early ' : f < 2 / 3 ? 'mid-' : 'late ') + Math.floor(y + 1e-9); };
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const T = (x, y, s, o = {}) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${o.z || 14}" font-weight="${o.w || 400}" text-anchor="${o.a || 'start'}" fill="var(--${o.c || 'ink'})">${esc(s)}</text>`;
+const TV = (x, y, s, o = {}) => `<text transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(-90)" font-size="${o.z || 14}" font-weight="${o.w || 400}" text-anchor="middle" fill="var(--${o.c || 'ink'})">${esc(s)}</text>`;
+const R = (x, y, w, h, c, r = 3) => `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(w, 0).toFixed(1)}" height="${h}" rx="${r}" fill="var(--${c})"/>`;
+const svg = (W, h, b, label) => `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(label)}">${b}</svg>`;
+const V = {};   // the reader's settings, by control id
+/*PAGE*/
+const DEF = {}; PAGE.controls.forEach(c => DEF[c.id] = V[c.id] = c.def);
+const still = location.hash === '#still';
+if (still) document.documentElement.classList.add('still');
+const pos = (c, v) => c.type === 'log' ? Math.log(v / c.min) / Math.log(c.max / c.min) * 1000 : v;
+const val = (c, p) => c.type === 'log' ? sig(c.min * (c.max / c.min) ** (p / 1000)) : +p;
+$('ctl').innerHTML = `<h2>${PAGE.ask || 'Your service'}</h2>` + PAGE.controls.map(c => c.type === 'pick'
+  ? `<div class="c"><label for="${c.id}">${c.label}</label><select id="${c.id}">${Object.entries(c.opts).map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select></div>`
+  : c.type === 'check' ? `<div class="c"><label class="k"><input type="checkbox" id="${c.id}"> ${c.label}</label></div>`
+  : `<div class="c"><label for="${c.id}">${c.label}<output id="o-${c.id}"></output></label><input type="range" id="${c.id}" ${c.type === 'log' ? 'min="0" max="1000" step="1"' : `min="${c.min}" max="${c.max}" step="${c.step || 1}"`}>${c.help ? `<small>${c.help}</small>` : ''}</div>`).join('')
+  + '<button type="button" id="reset">Back to the article&rsquo;s case</button>';
+function sync() {
+  for (const c of PAGE.controls) { const e = $(c.id);
+    if (c.type === 'check') e.checked = !!V[c.id]; else if (c.type === 'pick') e.value = V[c.id];
+    else { e.value = pos(c, V[c.id]); $('o-' + c.id).textContent = c.fmt(V[c.id]); e.setAttribute('aria-valuetext', c.fmt(V[c.id])); } }
+}
+function render() {
+  sync();
+  const r = PAGE.draw(Math.max(Math.round($('chart').clientWidth), 300));
+  $('title').innerHTML = r.title.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\S+-\S+/g, w => `<span style="white-space:nowrap">${w}</span>`); $('sub').textContent = r.sub; $('foot').textContent = r.foot; $('chart').innerHTML = r.svg;
+  if (!still) { const d = PAGE.controls.filter(c => V[c.id] !== DEF[c.id]).map(c => `${c.id}=${+V[c.id] === +V[c.id] ? +V[c.id] : V[c.id]}`).join('&');
+    try { history.replaceState(null, '', d ? '#' + d : location.pathname + location.search); } catch (e) {} }
+}
+function fromHash() {
+  Object.assign(V, DEF);
+  for (const [k, v] of new URLSearchParams(location.hash.slice(1))) { const c = PAGE.controls.find(c => c.id === k); if (!c) continue;
+    if (c.type === 'pick') { if (v in c.opts) { V[k] = v; if (PAGE.onset) PAGE.onset(k); } } else if (c.type === 'check') V[k] = v === '1'; else if (isFinite(+v)) V[k] = Math.min(Math.max(+v, c.min), c.max); }
+  render();
+}
+$('ctl').addEventListener('input', e => { const c = PAGE.controls.find(c => c.id === e.target.id); if (!c) return;
+  V[c.id] = c.type === 'check' ? e.target.checked : c.type === 'pick' ? e.target.value : val(c, e.target.value);
+  if (PAGE.onset) PAGE.onset(c.id); render(); });
+$('reset').onclick = () => { Object.assign(V, DEF); render(); };
+$('how').innerHTML = PAGE.how + '<p><a href="../">Set every assumption in the full explorer</a>, or <a href="https://github.com/cbrady321/1001-models/tree/main/rust-porting">read the model&rsquo;s source</a>. From <i>Rust is the New Python</i> on <a href="https://thousandandone.substack.com">Thousand and One</a>.</p>';
+for (const a of document.querySelectorAll('nav a')) if (a.getAttribute('href').includes('/' + document.documentElement.dataset.page + '/')) a.setAttribute('aria-current', 'page');
+fromHash();
+addEventListener('hashchange', fromHash);
+let rw = innerWidth; addEventListener('resize', () => { if (innerWidth !== rw) { rw = innerWidth; render(); } });
+</script>
+</body>
+</html>

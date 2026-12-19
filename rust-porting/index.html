@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rust porting path explorer</title>
+<meta name="claude:search" content="An interactive chart of when porting a server-side service to Rust pays, by the year you decide. You answer plain questions about how capable AI coding agents are (how fast the length of task they can finish doubles, starting from METR's measured level), and what your service looks like; the other port costs fall in step with the agents; the chart redraws three regions: leave it alone, port the hot path, port all of it. A what-if explorer or calculator for infrastructure cost decisions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e1116);--ink:light-dark(#11151c,#e8ebf0);--mute:light-dark(#5a6270,#9aa3b2);--rule:light-dark(#dfe3ea,#272d38);
+--r0:light-dark(#e9ebef,#1b2029);--r1:light-dark(#a9c8f0,#2c4f80);--r2:light-dark(#0a5cff,#3d7bff);--acc:#0a5cff;--panel:light-dark(#f4f6f9,#151a22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(20px,3vw,44px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,50px);line-height:1.05;margin:0 0 12px;letter-spacing:-.01em}
+#find{font-size:clamp(18px,1.9vw,22px);line-height:1.35;margin:0 0 6px;max-width:62ch}
+#find b{color:var(--acc)}
+.sub{color:var(--mute);margin:0;max-width:70ch}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:28px;align-items:start}
+@media(min-width:981px){.grid>section{position:sticky;top:12px}}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+#chart{width:100%;height:clamp(340px,52vw,560px);display:block;touch-action:pan-y}
+#chart text{fill:var(--ink);font:14px Figtree,system-ui,sans-serif}
+#chart .zone{font-size:13px;fill:var(--mute)}
+.zone.on{fill:var(--ink);font-weight:700}
+.tick.sub{font-size:11px;fill:var(--mute)}
+.tick{fill:var(--mute)}
+#chart .ttl{font-weight:600;font-size:14px}
+#chart .lab{font-weight:800;font-size:17px}
+#chart .lab.on2{fill:#fff}
+aside{background:var(--panel);border-radius:14px;padding:18px 18px 8px}
+fieldset{border:0;padding:0;margin:0 0 22px}
+legend{font-weight:800;font-size:19px;line-height:1.2;padding:0;margin-bottom:4px}
+.q{margin:0 0 18px;padding-top:14px;border-top:1px solid var(--rule)}
+.q label{display:block;font-weight:600;font-size:16px;line-height:1.3;margin:0 0 4px}
+.help{font-size:15px;line-height:1.45;color:var(--mute);margin:0 0 6px}
+.ans{display:block;font-size:15px;line-height:1.4;font-weight:600;color:light-dark(#0a4fd6,#7ea6ff);margin:2px 0 0}
+.ends{display:flex;justify-content:space-between;font-size:14px;color:var(--mute);margin-top:-4px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--acc);display:block}
+select,input[type=number]{width:100%;font:16px Figtree,system-ui,sans-serif;padding:9px 10px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);min-height:44px}
+details{border-top:1px solid var(--rule);margin:0 0 6px}
+summary{font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font-weight:800;color:var(--acc);width:14px;text-align:center}
+details[open]>summary::before{content:"\2212"}
+details .q:first-of-type{border-top:0;padding-top:0}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;margin:0}
+.chk input{width:22px;height:22px;flex:none;accent-color:var(--acc)}
+.q .chk label{margin:0}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 2px}
+.pre button{font:600 15px Figtree,system-ui,sans-serif;min-height:44px;padding:8px 14px;border-radius:22px;border:1.5px solid var(--acc);background:transparent;color:var(--ink);cursor:pointer}
+.pre button[aria-pressed=true]{background:var(--acc);color:#fff}
+.note{font-size:15px;line-height:1.45;color:var(--mute);margin:4px 0 12px;max-width:70ch}
+#tl{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:3px;margin:16px 0 6px}
+#tl div{padding:8px 4px;text-align:center;font-size:14px;border-radius:4px}
+#tl small{display:block;font-size:13px}
+.k0{background:var(--r0)}.k1{background:var(--r1)}.k2{background:var(--r2);color:#fff}
+.kr{display:grid;grid-template-columns:minmax(0,1fr);width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:8px 6px;min-height:44px;cursor:pointer}
+.kr:hover{background:var(--rule)}
+.kr[aria-pressed=true]{background:color-mix(in srgb,var(--r2) 14%,transparent)}
+.kr b{font-size:15px}.kr small{font-size:14px;color:var(--mute);line-height:1.35}
+.kt{position:relative;height:14px;margin:5px 0}
+.kt i{position:absolute;top:0;bottom:0;border-radius:4px;background:var(--r1)}
+.kr[aria-pressed=true] .kt i{background:var(--r2)}
+.kt u{position:absolute;top:-4px;bottom:-4px;border-left:2px dashed var(--ink)}
+.kax{position:relative;height:20px;margin:0 6px;font-size:13px;color:var(--mute)}
+.kax span{position:absolute;transform:translateX(-50%)}
+.gap{margin-top:26px;border-top:1px solid var(--rule);padding-top:18px}
+.gap h2{font-size:20px;line-height:1.2;margin:0 0 6px}
+.gr{display:grid;grid-template-columns:76px minmax(0,1fr);gap:4px 12px;align-items:center;margin:12px 0}
+.gr b{font-size:15px}
+.gr .bar{height:14px;border-radius:0 4px 4px 0;background:var(--r1);min-width:2px}
+.gr.on .bar{background:var(--r2)}
+.gr small{grid-column:2;font-size:14px;color:var(--mute);line-height:1.35}
+.gr.on small{color:var(--ink)}
+.how{border-top:1px solid var(--rule)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:28px}
+.cols h2{font-size:20px;line-height:1.2;margin:0 0 6px}
+.cols p{margin:0 0 8px;max-width:62ch}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:14px;line-height:1.35;padding:8px 10px;border-radius:8px;opacity:0;max-width:240px}
+.cw{position:relative}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>When porting a service to <span class="tn">Rust</span> pays</h1>
+<p id="find">Working it out…</p>
+<p class="sub">The dashed line is your service. Follow it to the right to see what is worth doing in each year you might decide. The page opens on the expected case. Nobody can forecast the next few years, so answer the questions from what you see in your own team, and come back to change them as things move.</p>
+</div></header>
+
+<main class="band" style="padding-top:0"><div class="wrap grid">
+<section>
+  <div class="cw"><svg id="chart" role="img" aria-label="Chart of the porting decision by year and infrastructure bill"></svg><div id="tip"></div></div>
+  <div id="tl" role="img" aria-label="The best choice for your service in each year from 2027 to 2034"></div>
+  <p class="note" id="tlnote"></p>
+  <div class="pre" role="group" aria-label="Starting points">
+    <button id="p-exp" type="button">Today's pace at the 99% bar</button>
+    <button id="p-7" type="button">Progress slows to its long-run pace</button>
+    <button id="p-slow" type="button">Progress slows to a doubling a year</button>
+    <button id="p-flat" type="button">Ports get no cheaper from here</button>
+  </div>
+  <p class="note">Each button fills in the answers about AI agents for you; it leaves your service as you set it. The first uses today's measured pace at the 99% bar and is the expected case, not a forecast to rely on. The other three show how far the answer moves if progress slows.</p>
+  <div class="gap" id="kinds-sec">
+    <h2>Where services like yours usually sit</h2>
+    <p class="help">The chart's vertical axis is the service's yearly production bill divided by its size in thousands of lines of code. Few teams know that figure, so here are rough ranges for common kinds of service, as whole bills. The chart turns each bill into the part a port could cut, using the language and workload you chose, and its right edge brackets five named zones on that basis: Back office, Business apps, Busy services, Heavy compute and Hyperscale. Change the language and the brackets move. Pick the kind closest to yours to place your service; if you know the real bill, enter it under "Your service" instead.</p>
+    <div id="kinds" role="group" aria-label="Kinds of service"></div>
+    <div class="kax" id="kax" aria-hidden="true"></div>
+    <p class="note">The ranges are rough estimates from typical cloud bills and code sizes, not measurements. What moves a service up the scale is traffic per line of code: a little code serving a lot of requests or crunching a lot of data.</p>
+  </div>
+  <div class="gap">
+    <h2>What the chart takes from your language</h2>
+    <p class="help">The chart's vertical axis is not the whole bill but the part of it a full port could cut, per 1,000 lines of code. The bill is the service's servers, memory and share of shared infrastructure. How big a part a port cuts depends on how much more processor time and memory your language needs than the language you port to, and on how much of the bill comes from the code itself rather than storage, network, native libraries or waiting on other systems. The bars show the share of the bill a full port would save, for <span id="gap-shape"></span>. The chart multiplies your bill by this share. The same bill in a language near the top of the list sits higher on the chart, and the zones on its right edge move up with it.</p>
+    <div id="gap" role="list"></div>
+  </div>
+  <div class="gap" id="rc-sec">
+    <h2>Rust or C?</h2>
+    <p class="help" id="rc"></p>
+  </div>
+</section>
+
+<aside>
+  <fieldset><legend>How capable are AI coding agents?</legend>
+    <p class="help">Agents are what make a port cheap, so the answer depends most on how much of a port they can do on their own. The page starts from what has been measured. A port needs work that is right almost every time, not half the time. <a href="https://thousandandone.substack.com/p/past-the-ceiling-a-field-guide-to">An analysis of METR's data</a> found that in January 2026 the largest piece of well-split work the best agents got right 99 times in 100 was about 25 minutes of engineer work, and that it doubles about every 2.8 months. Carried forward to today, that is about six hours. So only one question is left: how fast it keeps growing.</p>
+    <div class="q"><label for="doubling">How often does the length of task agents can finish double?</label>
+      <p class="help" id="h-doubling">This is the speed of progress, and it is about the technology, not about how far your own team has taken it up. The page starts at 2.8 months: the pace at which the largest project agents carry at the 99% bar has doubled, in the same analysis of METR's data. METR's own November 2026 estimate, for the half-the-time length, is about every 3.6 months (somewhere between 2 and 5). Its first study, in 2025, found about 7 months over 2019 to 2025. A shorter doubling time brings the port forward.</p>
+      <input type="range" id="doubling" min="2" max="18" step="0.1" value="2.8" aria-describedby="h-doubling">
+      <output class="ans" id="o-doubling" for="doubling"></output>
+      <output class="ans" id="o-pace" for="doubling"></output></div>
+    <p class="help">How this becomes a share of a port: a port is broken into small tasks. The page assumes half of the work is in tasks under 35 minutes, one tenth in tasks under about 2 minutes and nine tenths in tasks under about 9 hours. Agents take the tasks they get right 99 times in 100.</p>
+  </fieldset>
+  <fieldset><legend>The rest of a port's cost</legend>
+    <p class="help">Even when agents write the code, a port still costs something: engineers checking the work, bugs that slip through to customers, the agents' own running cost, and a few months of running the old and new versions side by side. You do not need to estimate how fast each of these falls. The page ties them to the doubling time above.</p>
+    <p class="help" id="o-costs"></p>
+    <div class="chk"><input type="checkbox" id="costs-fall" checked aria-describedby="o-costs"><label for="costs-fall" style="margin:0">These costs fall as agents improve</label></div>
+    <p class="help">Untick it to see the answer if they stay at today's level, which is how the first version of this model worked.</p>
+  </fieldset>
+  <fieldset><legend>Your service</legend>
+    <p class="help">Describe one service you might port. The dashed line on the chart follows these answers.</p>
+    <div class="q"><label for="kind">What kind of service is it?</label>
+      <p class="help" id="h-kind">This places your service on the chart if you do not know its bill. It fills in the yearly cost and the workload below with typical values, which you can then change.</p>
+      <select id="kind" aria-describedby="h-kind"></select>
+      <output class="ans" id="o-kind" for="kind"></output></div>
+    <div class="q"><label for="lang">What language is the service written in?</label>
+      <p class="help" id="h-lang">The slower the language, the more a move to Rust or C saves. Python saves the most; Go, Java and C# save the least.</p>
+      <select id="lang" aria-describedby="h-lang"><option value="java">Java</option><option value="csharp">C#</option><option value="go">Go</option><option value="node">Node.js</option><option value="python">Python</option></select></div>
+    <div class="q"><label for="tgt">Which language would you port it to?</label>
+      <p class="help" id="h-tgt">Most of the saving comes from leaving a slower language, not from which fast language you pick: Rust and C run the same work in about the same processor time and memory. C is a little leaner, but it lets far more defects through to review and leaves memory-safety bugs to find in production. Rust is the default because most teams cannot afford to test every C service hard enough to trust it.</p>
+      <select id="tgt" aria-describedby="h-tgt"><option value="rust" selected>Rust</option><option value="c">C</option></select>
+      <output class="ans" id="o-tgt" for="tgt"></output></div>
+    <div class="q"><label for="shape">What does the service spend most of its time doing?</label>
+      <p class="help" id="h-shape">A port only speeds up the service's own code. Time spent waiting for a database or another service stays the same, so a service that mostly waits saves less. A service that holds caches, sessions or large objects in memory is usually limited by RAM, not processors; there Rust's smaller memory use cuts the number of servers, which matters most for Java, C# and Node.</p>
+      <select id="shape" aria-describedby="h-shape"><option value="cpu_bound">Mostly its own computing</option><option value="mixed" selected>A mix of computing and waiting</option><option value="io_bound">Mostly waiting on databases and other services</option><option value="memory_bound">Holding a lot in memory, so servers are sized by RAM</option></select></div>
+    <div class="q"><label for="kloc">How big is the service, in thousands of lines of code?</label>
+      <p class="help" id="h-kloc">Count the code your team maintains, not the libraries it uses. A bigger service costs more to port.</p>
+      <input type="number" id="kloc" min="2" max="2000" step="1" value="50" inputmode="numeric" aria-describedby="h-kloc">
+      <output class="ans" id="o-kloc" for="kloc"></output></div>
+    <div class="q"><label for="bill-total">What does the service cost to run each year, in dollars?</label>
+      <p class="help" id="h-bill-total">Use the part of your cloud or data center bill that this service causes: its servers, its memory, and its share of anything it shares with other services. Picking a kind of service above fills this in for you.</p>
+      <input type="number" id="bill-total" min="0" step="10000" value="650000" inputmode="numeric" aria-describedby="h-bill-total">
+      <output class="ans" id="o-bill-total" for="bill-total kloc"></output></div>
+    <div class="q"><label for="life">How many more years will the service run?</label>
+      <p class="help" id="h-life">A port is paid for once and saves money every year after, so a service with a long life ahead has more time to earn the cost back.</p>
+      <input type="range" id="life" min="2" max="15" step="1" value="6" aria-describedby="h-life">
+      <output class="ans" id="o-life" for="life"></output></div>
+    <div class="q"><label for="gr">How fast is its bill growing each year?</label>
+      <p class="help" id="h-gr">If traffic is growing, the bill grows with it, and so does what a port saves. Compare this year's bill for the service with last year's.</p>
+      <input type="range" id="gr" min="0" max="40" step="5" value="10" aria-describedby="h-gr">
+      <output class="ans" id="o-gr" for="gr"></output></div>
+    <div class="q"><div class="chk"><input type="checkbox" id="nt" checked aria-describedby="h-nt"><label for="nt">The team has not shipped <span class="tn">Rust</span> before.</label></div>
+      <p class="help" id="h-nt">A team new to the language works more slowly in it for the first year or so, which makes the port and the upkeep after it cost more. Untick this if your engineers already run <span class="tn">Rust</span> in production.</p></div>
+  </fieldset>
+</aside>
+</div></main>
+
+<section class="band how"><div class="wrap cols">
+  <div><h2>What the regions mean</h2><p><b>Leave it alone:</b> no port earns back its cost in the years the service has left.</p><p><b>Port the hot path:</b> the hot path is the small part of the code that does most of the computing. Moving only that part to <span class="tn">Rust</span>, somewhere between 2% and 70% of the lines, pays best.</p><p><b>Port all of it:</b> rewriting the whole service in <span class="tn">Rust</span> beats any partial port.</p></div>
+  <div><h2>What a port costs</h2><p>A port costs the hours engineers spend writing, checking and switching over, and the price of running the agents. It also costs a period of paying for the old and new versions at once, the mistakes that testing misses, and the chance that the port is abandoned part-way. Engineers’ time is costed at $110 an hour (range $80–160), a fully loaded senior US engineer, about $200,000 a year over 1,800 hours, with an 8% premium for Rust that falls 10% a year as more engineers learn it. When only part of a service is ported, the team also carries the extra work of keeping one service in two languages.</p></div>
+  <div><h2>What a port saves</h2><p>The saving is mostly servers and memory. Rust needs about 40% to 50% less processor time than Java, C# or Go, about 70% less than Node.js and about 96% less than Python. The real saving is smaller, because time spent inside ready-made libraries and waiting on the network does not shrink. There is also a small saving on security fixes and upkeep.</p><p>Savings are added up over the years the service has left. Each later year is marked down by 8%, because money saved in the future is worth less than money in hand today.</p></div>
+</div></section>
+
+<script>const {PathModel, pace, params} = (() => {
+const __m = {};
+__m["pace"] = (() => {
+// AI pace: how much of the work agents can do on their own, by calendar year, and how fast the port
+// costs that do not follow that share keep falling. One number sets all of it: the doubling time.
+//
+// The level is anchored on measurement ("Past the ceiling", thousandandone.substack.com): in January 2026
+// the largest piece of well-split work the best agents finished 99% of the time (T99) was 25 minutes, and
+// it doubles every 2.8 months. Carried forward at that pace to NOW, T99 is about 6.4 hours. Both pace
+// bands branch from NOW: the slow band assumes progress slows from today, not from January.
+// Work is split into tasks with median MED = 35 min, and agents take the tasks within T99. So the agent
+// share is logistic in the year, with its midpoint where T99 reaches MED and a 10% -> 90% spread of SPAN
+// doubling times. The leftover port costs halve at fixed multiples of the doubling time (TIE).
+
+const FAST_MONTHS = 2.8;   // measured pace at the 99% bar
+const SLOW_MONTHS = 12;    // progress slows to a doubling a year
+const MEASURED = 2026.04, T99_MEASURED = 25 / 60;   // January 2026, hours
+const NOW = 2026.96;                                // December 2026
+const MED = 35 / 60, SPAN = 8;
+const TIE = { halve_compute: 1, halve_review: 2, halve_defects: 4, halve_dual_run: 4 };
+
+// Where the curve is pinned: a year and T99 (hours) in that year.
+                                                   
+const ANCHOR         = { year: NOW, t99: T99_MEASURED * 2 ** ((NOW - MEASURED) / (FAST_MONTHS / 12)) };
+// The anchor the recorded reference values were made with (T99 = 0.4 h in Nov 2026). Only test/check.ts uses it.
+const LEGACY_ANCHOR         = { year: 2026.9, t99: 40 / 100 };
+
+// close_c: years for C's safety gap with Rust (its extra checking effort and security-defect cost) to
+// halve, as agents get better at proving code safe. Set as a multiple of the doubling time; 0 = never.
+// from: the date the halvings count from, the date the 2026 inputs describe (NOW: their evidence is late 2026).
+                                                                                                                
+
+function pace(months        , costsFall = true, a         = ANCHOR, closeC = 0, from = NOW)       {
+  const D = months / 12;
+  const p = { mid: a.year - D * Math.log2(a.t99 / MED), k: 2 * Math.log(9) / (SPAN * D), close_c: closeC * D, from }        ;
+  for (const k of Object.keys(TIE)                        ) p[k] = costsFall ? TIE[k] * D : 0;
+  return p;
+}
+
+// Share of build and port work agents do on their own in `year`.
+function agentShare(year        , p      )         {
+  return 1 / (1 + Math.exp(-p.k * (year - p.mid)));
+}
+
+return {FAST_MONTHS, SLOW_MONTHS, MEASURED, NOW, MED, TIE, ANCHOR, LEGACY_ANCHOR, pace, agentShare};
+})();
+__m["year"] = (() => {
+// The inputs as seen in a calendar year. Inputs describe 2026; time moves six things:
+// the agent share, the review penalty, the Rust premium, the leftover port costs, C's safety gap
+// with Rust (only when the pace sets close_c), and (derived, not timed) each language's checking effort.
+const { agentShare } = __m["pace"];
+                                      
+                                                                         
+
+const START = 2026;   // the year the inputs describe; the halvings count from the pace's `from` (December 2026)
+
+                                                                      
+                                                      
+                                                                     
+                                          
+
+function atYear(P        , year        , S      , cache            )       {
+  const key = year.toFixed(3);
+  const hit = cache?.get(key);
+  if (hit) return hit;
+  const g = { ...P.G, s: agentShare(year, S), review_pen: 0 }               ;
+  // Unfamiliar-language review penalty: full in 2026, gone by review_end (a fixed date, not tied to the pace).
+  const span = Math.max(P.T.review_end - START, 1e-9);
+  g.review_pen = g.rust_review_penalty * Math.min(Math.max((P.T.review_end - year) / span, 0), 1);
+  // Port costs that keep falling after the inputs' date (S.from), each at its own halving time (0 = no halving).
+  for (const k of Object.keys(P.DECAY)                             ) {
+    const h = S[k];
+    if (h > 0) {
+      const f = 0.5 ** (Math.max(year - S.from, 0) / h);
+      for (const name of P.DECAY[k]) g[name] *= f;
+    }
+  }
+  const L = {}                              ;
+  for (const n of Object.keys(P.L)              ) {
+    // Checking effort: a shared behavioural part plus a language-dependent slice.
+    L[n] = { ...P.L[n], agent: (1 - g.lang_slice) + g.lang_slice * P.L[n].lang_defect };
+  }
+  // C's safety gap: its extra language-dependent defects and security cost over Rust's halve every
+  // close_c years, as agents get better at proving C safe. Off (0) by default.
+  if (S.close_c > 0) {
+    const f = 0.5 ** (Math.max(year - S.from, 0) / S.close_c);
+    for (const k of ['lang_defect', 'sec']         ) L.c[k] = P.L.rust[k] + (P.L.c[k] - P.L.rust[k]) * f;
+    L.c.agent = (1 - g.lang_slice) + g.lang_slice * L.c.lang_defect;
+  }
+  L.rust.prem = Math.min(P.L.rust.prem * (1 - P.T.prem_decay) ** (year - START), 0.25);
+  const y = { g, L };
+  cache?.set(key, y);
+  return y;
+}
+
+return {START, atYear};
+})();
+__m["saving"] = (() => {
+// How much of a server bill a language costs: the share a port removes, and the cost of keeping two
+// languages. Neither changes with time.
+                                                                           
+
+// Share of the server bill removed by moving share x of the code from src to tgt (Amdahl on cost).
+// CPU is concentrated in hot spots (x^hotspot_a captures most of it); memory less so (x^hotspot_a_mem).
+// `realizability` is the share of the theoretical saving released as cash.
+function savingShare(src          , tgt          , w          , x        , realizability        ,
+                            g         , L                              )         {
+  if (x <= 0) return 0;
+  const fCpu = w.f * x ** g.hotspot_a;
+  const fMem = (w.fmem ?? w.f) * x ** g.hotspot_a_mem;
+  const rCpu = (1 - fCpu) + fCpu * L[tgt].cpu / L[src].cpu;
+  const rMem = (1 - fMem) + fMem * L[tgt].mem / L[src].mem;
+  return w.compute * ((1 - w.mem_bound) * (1 - rCpu) + w.mem_bound * (1 - rMem)) * realizability;
+}
+
+// Share of source maintenance added by keeping two languages: 0 at x = 0 or x = 1.
+function bilingualTax(x        , g         )         {
+  return x > 0 && x < 1 ? g.bilingual * Math.sqrt(x) : 0;
+}
+
+return {savingShare, bilingualTax};
+})();
+__m["cost"] = (() => {
+// What 1,000 lines of finished code cost to write in a language, in a given year.
+                                            
+                                      
+
+// $ per KLOC of build-equivalent effort in `lang`. Humans do share (1 - s) of the work at their
+// language productivity, with a ramp if the team is new to the language (t = years since it started);
+// agents do share s, leaving human checking whose size depends on how checkable the language is.
+function unitCost(lang          , { g, L }      , t = 0, newTeam = false)         {
+  let ph = L[lang].prod, pa = L[lang].agent;
+  if (newTeam) {
+    ph *= 1 + g.ramp * 0.5 ** (Math.max(t, 0) / g.ramp_halflife);
+    pa *= 1 + g.review_pen;
+  }
+  const hours = g.h_new * ((1 - g.s) * ph + g.s * g.resid_build * pa);
+  return hours * g.eng_rate * (1 + L[lang].prem) + g.s * g.agent_cost_kloc * pa;
+}
+
+return {unitCost};
+})();
+__m["human"] = (() => {
+// People's work on a port that the agent share does not take over.
+//   floor: hours per port paced by people and organizations (approvals, security review, ops
+//     readiness, cutover); flat per port, never falls.
+//   oracle: hours to build the tests and differential harness the `oracle` input assumes, for the
+//     share of the service with no usable tests (test_gap); scales with KLOC ported and falls with
+//     the halve_defects clock (year.ts), since agents write the tests and people decide what is correct.
+// Triage of what the tests report stays in resid_port; this pays only for building them.
+                                             
+
+function humanPortHours(g             , kloc        , x        , testGap = g.test_gap)                                    {
+  if (x <= 0) return { floor: 0, oracle: 0 };
+  return { floor: g.port_floor_h, oracle: x * kloc * testGap * g.oracle_h_kloc };
+}
+
+return {humanPortHours};
+})();
+__m["port"] = (() => {
+// The value of porting an existing service, in part or in full, and the bills at which it pays.
+const { unitCost } = __m["cost"];
+const { bilingualTax, savingShare } = __m["saving"];
+const { atYear } = __m["year"];
+const { humanPortHours } = __m["human"];
+                                                              
+                                      
+                                           
+
+const HOURS_PER_ENG_YEAR = 1600;
+
+// spend: server bill $/yr today; exposure: 1 = internet-facing; life: years left; growth: bill growth /yr;
+// test_gap: share with no usable tests (default: the global input).
+                                                                                                                
+                                                                      
+
+// Where the value comes from. Positive helps the port. total = expected NPV.
+                                                                                                                
+                                                                                                     
+                                                              
+
+const disc = (t        , r        ) => (1 + r) ** -t;
+
+// Expected NPV, at the start of `year`, of porting share x of svc to svc.tgt.
+function portValue(P        , svc         , x        , year        , S      , cache            )            {
+  const Y0 = atYear(P, year, S, cache), { g: g0, L: L0 } = Y0;
+  const { lang: src, tgt, kloc, spend: S0, newTeam } = svc, s = g0.s;
+
+  // Port effort: humans port at the old rewrite record, agents leave a residual.
+  const ph = L0[tgt].prod * (newTeam ? 1 + g0.ramp * 0.5 : 1);   // mean ramp over a short port
+  const pa = L0[tgt].agent * (newTeam ? 1 + g0.review_pen : 1);
+  let hours = x * kloc * g0.h_new * ((1 - s) * g0.port_frac * g0.overrun_human * ph
+                                     + s * g0.resid_port * g0.overrun_agent * pa);
+  if (x > 0) hours += g0.port_fixed_h;
+  const human = humanPortHours(g0, kloc, x, svc.test_gap);   // approvals, cutover, building the tests
+  hours += human.floor + human.oracle;
+  const portLabor = hours * g0.eng_rate * (1 + L0[tgt].prem) + s * x * kloc * g0.agent_cost_kloc * pa;
+  const D = hours / (g0.team_size * HOURS_PER_ENG_YEAR);
+  const dualRun = g0.dual_run * S0 * x;
+  const portCost = portLabor + dualRun;
+  const pFailAgent = Math.min(g0.p_fail_agent * (1 - g0.oracle) / 0.1, 0.5);
+  const pFail = (1 - s) * g0.p_fail_human + s * pFailAgent;
+  // Defects the tests and differential running miss surface in production in year 1.
+  const escaped = x * kloc * g0.port_defects_kloc * (1 - g0.oracle) * g0.escape_cost * disc(1, g0.discount_rate);
+
+  const share = savingShare(src, tgt, svc, x, g0.realizability, g0, L0);
+  const btax = bilingualTax(x, g0);
+
+  let infra = 0, security = 0, maint = 0, bilingual = 0, regulatory = 0;
+  for (let t = 1; t <= Math.ceil(svc.life - 1e-9); t++) {
+    // Benefits phase in once the port is done; a final part year counts for its part.
+    const avail = Math.min(Math.max(t - D, 0), 1) * Math.min(svc.life - (t - 1), 1);
+    if (avail <= 0) continue;
+    const Y = atYear(P, year + t - 0.5, S, cache);
+    const d = disc(t, g0.discount_rate) * avail;
+    const mSrc = g0.maint_frac * kloc * unitCost(src, Y);
+    const mTgt = g0.maint_frac * kloc * unitCost(tgt, Y, t - 0.5, newTeam);
+    infra += d * S0 * (1 + svc.growth) ** t * share;
+    security += d * svc.exposure * x * kloc * (L0[src].sec - L0[tgt].sec);
+    maint -= d * x * (mTgt - mSrc);
+    bilingual -= d * btax * mSrc;
+    if (tgt === 'c' && src !== 'c') regulatory -= d * g0.reg_penalty_c * x * kloc;
+  }
+  const success = infra + security + maint + bilingual + regulatory - portCost - escaped;
+  const total = (1 - pFail) * success - pFail * g0.sunk * portCost;
+  return { infra, security, maint, bilingual, regulatory, port_labor: -portLabor, dual_run: -dualRun,
+    escaped_defects: -escaped, failure_risk: total - success, total, duration_yr: D, saving_share: share, p_fail: pFail };
+}
+
+const portNpv = (P        , svc         , x        , year        , S      , cache            ) =>
+  portValue(P, svc, x, year, S, cache).total;
+
+// Port value is linear in today's bill: returns [slope per $ of bill, value at a bill of 0].
+function portLine(P        , svc         , x        , year        , S      , cache            )                   {
+  const b = portNpv(P, { ...svc, spend: 0 }, x, year, S, cache);
+  const a = (portNpv(P, { ...svc, spend: 1e6 }, x, year, S, cache) - b) / 1e6;
+  return [a, b];
+}
+
+// Best share to port, including not porting (x = 0, value 0): [x, value].
+function bestPort(P        , svc         , year        , S      , cache            )                   {
+  let best                   = [0, 0];
+  for (const x of P.X) {
+    const v = portNpv(P, svc, x, year, S, cache);
+    if (v > best[1]) best = [x, v];
+  }
+  return best;
+}
+
+// Lowest yearly bill at which some port (or, with partial false, the full port) has value >= 0.
+function breakeven(P        , svc         , year        , S      , partial = true, cache            )         {
+  let best = Infinity;
+  for (const x of partial ? P.X : [1]) {
+    const [a, b] = portLine(P, svc, x, year, S, cache);
+    if (b >= 0) return 0;
+    if (a > 0) best = Math.min(best, -b / a);
+  }
+  return best;
+}
+
+// The two bars, in $ per KLOC per year: hot = lowest bill where some port pays;
+// all = lowest bill where porting all of it beats every partial port and not porting.
+function thresholds(P        , svc         , year        , S      , cache            )                               {
+  const lines = P.X.map(x => portLine(P, svc, x, year, S, cache));
+  let hot = Infinity;
+  for (const [a, b] of lines) {
+    if (b >= 0) { hot = 0; break; }
+    if (a > 0) hot = Math.min(hot, -b / a);
+  }
+  const [a1, b1] = lines[lines.length - 1];
+  let lo = 0, hi = Infinity;
+  for (const [ai, bi] of [[0, 0], ...lines.slice(0, -1)]) {
+    if (a1 > ai) lo = Math.max(lo, (bi - b1) / (a1 - ai));
+    else if (a1 < ai) hi = Math.min(hi, (bi - b1) / (a1 - ai));
+    else if (b1 < bi) hi = -1;
+  }
+  const all = lo <= hi ? lo : Infinity;
+  return { hot: hot / svc.kloc, all: Math.max(all, hot) / svc.kloc };
+}
+
+// Best share ported at each bill in `spends` (one line per share, by linearity): [shares, values].
+function bestShareAt(P        , svc         , spends          , year        , S      , cache            )                       {
+  const xs = spends.map(() => 0), vs = spends.map(() => 0);
+  for (const x of P.X) {
+    const [a, b] = portLine(P, svc, x, year, S, cache);
+    spends.forEach((sp, i) => { const v = a * sp + b; if (v > vs[i]) { vs[i] = v; xs[i] = x; } });
+  }
+  return [xs, vs];
+}
+
+return {HOURS_PER_ENG_YEAR, portValue, portNpv, portLine, bestPort, breakeven, thresholds, bestShareAt};
+})();
+__m["project"] = (() => {
+// New projects: what each way of starting one costs over its life.
+//
+// The server bill is uncertain: lognormal around spend_median, and the project may be shut down at
+// year 2. Every strategy's cost is linear in the bill except "port later", whose option is the best
+// of several lines in the bill at the decision year (a convex, piecewise-linear function). So the
+// expected costs are computed exactly from the lognormal, with no random draws.
+const { unitCost } = __m["cost"];
+const { bilingualTax, savingShare } = __m["saving"];
+const { atYear } = __m["year"];
+const { portLine } = __m["port"];
+                                                                   
+                                      
+                                           
+                                         
+
+                                                                                    
+
+// Expected discounted lifetime cost of each strategy (lower is better), and port_rate: the chance
+// the port-later option is used.
+//   L             build and run in the usual language
+//   T_now         build in the target language from day one
+//   hybrid        build in the usual language with the hot share (hybrid_share) in the target
+//   L_port_later  build in the usual language, then at decideYear port the best share if it pays
+                                                                                                               
+const STRATEGIES = ['L', 'T_now', 'hybrid', 'L_port_later']         ;
+const KILL_YEAR = 2;
+
+const disc = (t        , r        ) => (1 + r) ** -t;
+const range = (n        ) => Array.from({ length: n }, (_, i) => i + 1);
+
+function projectCosts(P        , proj         , tgt          , year        , S      ,
+                             decideYear = 3, cache            )             {
+  const newTeam = proj.newTeam ?? true;
+  const Y0 = atYear(P, year, S, cache), { g: g0, L: L0 } = Y0;
+  const src = proj.lang, kloc = proj.kloc, years = range(proj.life);
+  const alive = (t        ) => t <= KILL_YEAR ? 1 : 1 - proj.p_kill;            // chance still running in year t
+  const meanBill = proj.spend_median * Math.exp(proj.spend_sigma ** 2 / 2);
+  const ramp = (t        ) => Math.min(1, t / proj.ramp_years);
+  const d = years.map(t => disc(t, g0.discount_rate));
+
+  // Yearly maintenance ($) as agents take over more of the work.
+  const Ys = years.map(t => atYear(P, year + t - 0.5, S, cache));
+  const mSrc = Ys.map(Y => g0.maint_frac * kloc * unitCost(src, Y));
+  const mTgt = Ys.map((Y, i) => g0.maint_frac * kloc * unitCost(tgt, Y, years[i] - 0.5, newTeam));
+
+  const buildSrc = kloc * unitCost(src, Y0);
+  let buildTgt = 0;
+  for (let i = 0; i < 6; i++) buildTgt += kloc * unitCost(tgt, Y0, i / 5, newTeam) / 6;   // ramp over the first year
+  const reg = tgt === 'c' ? g0.reg_penalty_c * kloc : 0;
+  const secSrc = proj.exposure * kloc * L0[src].sec;
+  const secTgt = proj.exposure * kloc * L0[tgt].sec + reg;
+
+  const lifetime = (build        , runShare        , maint          , sec        ) =>
+    build + years.reduce((sum, t, i) => sum + d[i] * alive(t) * (meanBill * ramp(t) * (1 - runShare) + maint[i] + sec), 0);
+
+  const rn = g0.realizability_new;
+  const costL = lifetime(buildSrc, 0, mSrc, secSrc);
+  const costT = lifetime(buildTgt, savingShare(src, tgt, proj, 1, rn, g0, L0), mTgt, secTgt);
+
+  const xh = g0.hybrid_share;
+  const mH = mSrc.map((m, i) => (1 - xh) * m + xh * mTgt[i] + bilingualTax(xh, g0) * m);
+  const costH = lifetime((1 - xh) * buildSrc + xh * buildTgt, savingShare(src, tgt, proj, xh, rn, g0, L0), mH,
+                         (1 - xh) * secSrc + xh * secTgt);
+
+  // Port later: at decideYear, port the best share of a service with the years left, if it pays.
+  let option = 0, portRate = 0;
+  const remaining = proj.life - decideYear;
+  if (remaining > 0) {
+    const svc          = { lang: src, tgt, kloc, compute: proj.compute, mem_bound: proj.mem_bound, f: proj.f,
+      exposure: proj.exposure, life: remaining, growth: 0, spend: 0, newTeam };
+    const lines = P.X.map(x => portLine(P, svc, x, year + decideYear, S, cache));
+    const open = decideYear < KILL_YEAR ? 1 : 1 - proj.p_kill;               // still running when deciding
+    const e = expectedBest(lines, proj.spend_median * ramp(decideYear), proj.spend_sigma);
+    option = open * e.mean * disc(decideYear, g0.discount_rate);
+    portRate = open * e.pPositive;
+  }
+  return { L: costL, T_now: costT, hybrid: costH, L_port_later: costL - option, port_rate: portRate };
+}
+
+// Saving from starting in the target, against the best other strategy, as a share of the usual-language cost.
+function rustNowAdvantage(r            )         {
+  return (Math.min(r.L, r.hybrid, r.L_port_later) - r.T_now) / r.L;
+}
+
+function bestStrategy(r            )                            {
+  let best                            = STRATEGIES[0];
+  for (const k of STRATEGIES) if (r[k] < r[best]) best = k;
+  return best === 'L_port_later' && r.port_rate < 0.01 ? 'L' : best;   // option never used: same as plain L
+}
+
+// The usual language and the target, people and servers apart, for a project whose servers cost
+// `bill` a year once busy (the mean bill: costs are linear in it). cut = share of the bill the target removes.
+                                                                      
+function projectSplit(P        , proj         , tgt          , bill        , year        , S      ,
+                             cache            )                                             {
+  const Y0 = atYear(P, year, S, cache), { g: g0, L: L0 } = Y0, src = proj.lang, k = proj.kloc;
+  const cut = savingShare(src, tgt, proj, 1, g0.realizability_new, g0, L0);
+  const side = (isT         )       => {
+    const name = isT ? tgt : src, nw = isT && (proj.newTeam ?? true);
+    const reg = isT && tgt === 'c' && src !== 'c' ? g0.reg_penalty_c * k : 0;
+    let people = 0, servers = 0;
+    if (isT) for (let i = 0; i < 6; i++) people += k * unitCost(name, Y0, i / 5, nw) / 6;
+    else people = k * unitCost(name, Y0);
+    for (let t = 1; t <= proj.life; t++) {
+      const w = disc(t, g0.discount_rate) * (t <= KILL_YEAR ? 1 : 1 - proj.p_kill);
+      const Y = atYear(P, year + t - 0.5, S, cache);
+      people += w * (g0.maint_frac * k * unitCost(name, Y, isT ? t - 0.5 : 0, nw) + proj.exposure * k * L0[name].sec + reg);
+      servers += w * bill * Math.min(1, t / proj.ramp_years) * (isT ? 1 - cut : 1);
+    }
+    return { people, servers, total: people + servers };
+  };
+  return { usual: side(false), target: side(true), cut };
+}
+
+// E[max(0, max_i a_i s + b_i)] and P(that max > 0) for s = c * exp(sigma Z), Z standard normal.
+// The max of lines is convex and piecewise linear: find its pieces, then add each piece's
+// lognormal partial expectation.
+function expectedBest(lines                    , c        , sigma        )                                      {
+  const all                     = [[0, 0], ...lines];
+  const top = (s        ) => all.reduce((bi, l, i) => (l[0] * s + l[1] > all[bi][0] * s + all[bi][1] ? i : bi), 0);
+  if (sigma <= 0) { const [a, b] = all[top(c)]; const v = a * c + b; return { mean: v, pPositive: v > 0 ? 1 : 0 }; }
+  const cuts = new Set        ();
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+    const [ai, bi] = all[i], [aj, bj] = all[j];
+    if (ai !== aj) { const s = (bj - bi) / (ai - aj); if (s > 0 && isFinite(s)) cuts.add(s); }
+  }
+  const edges = [0, ...[...cuts].sort((p, q) => p - q), Infinity];
+  const F = (h        ) => h <= 0 ? 0 : h === Infinity ? 1 : phi(Math.log(h / c) / sigma);                     // P(s < h)
+  const G = (h        ) => h <= 0 ? 0 : (h === Infinity ? 1 : phi(Math.log(h / c) / sigma - sigma)) * c * Math.exp(sigma ** 2 / 2); // E[s; s < h]
+  let mean = 0, pPositive = 0;
+  for (let i = 0; i + 1 < edges.length; i++) {
+    const lo = edges[i], hi = edges[i + 1];
+    const probe = hi === Infinity ? (lo > 0 ? lo * 2 : 1) : (lo + hi) / 2;
+    const k = hi === Infinity ? all.reduce((bi, l, j) => (l[0] > all[bi][0] || (l[0] === all[bi][0] && l[1] > all[bi][1]) ? j : bi), top(probe)) : top(probe);
+    const [a, b] = all[k], p = F(hi) - F(lo);
+    mean += a * (G(hi) - G(lo)) + b * p;
+    if (a * probe + b > 0) pPositive += p;
+  }
+  return { mean, pPositive };
+}
+
+// Standard normal CDF (erfc approximation, fractional error < 1.2e-7).
+function phi(z        )         {
+  const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.5 * x);
+  const erfc = t * Math.exp(-x * x - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (-0.18628806
+    + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))));
+  return z >= 0 ? 1 - erfc / 2 : erfc / 2;
+}
+
+return {STRATEGIES, projectCosts, rustNowAdvantage, bestStrategy, projectSplit, expectedBest};
+})();
+__m["timing"] = (() => {
+// When to port a service that is retired on a fixed date. Waiting lowers the port's price, but each
+// year waited gives up that year's savings and shortens the years left to earn the price back.
+// For each start month from `from` to a year before retirement, the port's value is counted in
+// money at `from` (bill grown to the start date, then discounted back to `from`).
+const { NOW } = __m["pace"];
+const { portNpv, bestPort } = __m["port"];
+                                          
+                                      
+                                         
+                                           
+
+                      
+                                                                                      
+                                                                                          
+                                        
+  
+
+// svc.spend is the bill at `from`; svc.life is ignored (retire sets it). partial: the best share of
+// the code to port at each start, not only all of it.
+function portTiming(P        , svc         , retire        , S      , partial = false,
+                           from = NOW, cache            )         {
+  const r = P.G.discount_rate;
+  let first                    , best                    , vBest = -Infinity, vNow = 0;
+  for (let i = 0; from + i / 12 <= retire - 1 + 1e-9; i++) {
+    const y = from + i / 12, s          = { ...svc, spend: svc.spend * (1 + svc.growth) ** (i / 12), life: retire - y };
+    const v = (partial ? bestPort(P, s, y, S, cache)[1] : portNpv(P, s, 1, y, S, cache)) * (1 + r) ** -(i / 12);
+    if (i === 0) vNow = v;
+    if (first === undefined && v > 0) first = y;
+    if (v > vBest) { vBest = v; best = y; }
+  }
+  return { first, best: vBest > 0 ? best : undefined, value_best: Math.max(vBest, 0), value_now: vNow };
+}
+
+return {portTiming};
+})();
+__m["inputs"] = (() => {
+// Every number the model uses, with a range and where it should come from.
+// The one source of inputs: the pages, the report and the tests all read this file.
+//
+// Version 2: code is increasingly written (and ported) by agents. Human effort shrinks to
+// specification, review and operation; what is left of each language's cost is how hard its code
+// is to check and keep correct.
+//
+// status: placeholder = a reasoned guess, no source yet; recalled = recalled from a known source,
+// not yet checked against it; verified = checked against the cited source (none yet).
+
+                                                             
+                                                                                                               
+
+const I = (base        , low        , high        , unit        , source        , status         = 'placeholder')        =>
+  ({ base, low, high, unit, source, status });
+
+// ---------------------------------------------------------------------------------------------
+// Global economics (values as of 2026; year.ts moves some of them by year)
+// ---------------------------------------------------------------------------------------------
+const GLOBAL = {
+  discount_rate: I(0.08, 0.05, 0.12, '/yr', 'typical enterprise hurdle rate'),
+  eng_rate: I(110, 80, 160, '$/h loaded', 'US senior engineer, ~$200k loaded / 1800h'),
+  h_new: I(250, 120, 500, 'h/KLOC', 'human-era effort to build 1 KLOC of finished, tested code, Java-equivalent'),
+  maint_frac: I(0.15, 0.10, 0.25, 'x build effort /yr', 'annual maintenance as share of build'),
+
+  // Human-era rewrite record (applies to the share of work humans still do)
+  port_frac: I(0.5, 0.3, 0.8, 'x build effort', 'human port effort vs green build: requirements and tests exist'),
+  overrun_human: I(1.5, 1.3, 2.0, 'x estimate', 'rewrite overrun; estimation literature; see reports/Agent code checking cost evidence.md'),
+  p_fail_human: I(0.17, 0.10, 0.30, 'probability', 'rewrite abandonment; Standish CHAOS 2020: 19% of projects failed; see reports/Agent code checking cost evidence.md'),
+  sunk: I(0.6, 0.3, 0.9, 'share of port cost', 'spent before abandonment'),
+
+  // Agent era (applies to the share of work agents do)
+  resid_build: I(0.15, 0.08, 0.35, 'x human-era hours', 'human hours left per KLOC when agents write new code: spec, review gates, ops'),
+  resid_port: I(0.08, 0.03, 0.20, 'x human-era build hours',
+    'human hours left per KLOC ported by agents: review gates, differential-test triage, cutover. Translation alone ~0.01-0.05x (Rustine) but only 62-92% equivalent; closing the gap unmeasured. see reports/Agent code checking cost evidence.md'),
+  agent_cost_kloc: I(150, 30, 1000, '$/KLOC', 'agent compute per KLOC written or ported, retries included'),
+  overrun_agent: I(1.3, 1.1, 2.0, 'x estimate', 'no published agent-port overrun data (survivorship); see reports/Agent code checking cost evidence.md'),
+  p_fail_agent: I(0.03, 0.01, 0.10, 'probability at oracle 0.9; scales with (1-oracle)/0.1',
+    'abandonment of a decomposed agentic port with contracts and differential tests at the seams; field guide E2E = a^K, calibrated on METR not porting'),
+  lang_slice: I(0.25, 0.15, 0.35, 'share of checking effort',
+    'share of agent-code defects a compiler or type checker can catch (Tambon et al. ~30%, Pyright 16-30%, Gao et al. 15%); the rest is behavioural. see reports/Agent code checking cost evidence.md'),
+  port_defects_kloc: I(5.0, 2.0, 15.0, 'defects/KLOC',
+    'behaviour differences in a port before acceptance testing; independent re-test of LLM C-to-Rust ports found 160 defects in 11 translations. see reports/Agent code checking cost evidence.md'),
+  oracle: I(0.9, 0.7, 0.98, 'share',
+    'share of port defects caught by tests and differential running against the old system; drives escaped defects and agent-port failure'),
+  escape_cost: I(4000, 1000, 20000, '$ per defect', 'find, fix and incident cost of a defect found in production'),
+  rust_review_penalty: I(0.3, 0.1, 0.6, 'x residual effort',
+    'extra human review/ops effort on a language the team is new to, while humans still review agent code (fades by the review_end year)'),
+
+  dual_run: I(0.25, 0.1, 0.75, 'yr of double infra', 'parallel running during cutover'),
+  realizability: I(0.7, 0.4, 0.95, 'share', 'share of theoretical compute saving released as cash; FinOps data'),
+  realizability_new: I(0.9, 0.7, 1.0, 'share', 'greenfield is sized natively, little stranded capacity'),
+  ramp: I(0.5, 0.2, 1.0, 'extra effort at t=0', 'humans new to Rust; Google Rust adoption reports'),
+  ramp_halflife: I(0.5, 0.25, 1.0, 'yr', 'time for the human ramp penalty to halve'),
+  bilingual: I(0.15, 0.05, 0.30, 'x source maint /yr at 100% exposure', 'FFI, two toolchains, two skill sets; scales with sqrt(share in the second language)'),
+  hotspot_a: I(0.3, 0.15, 0.6, 'exponent', 'porting x of code captures x^a of language-bound CPU; profiling data'),
+  hotspot_a_mem: I(0.8, 0.5, 1.0, 'exponent', 'memory is spread more evenly than CPU: x^a_mem of heap savings'),
+  hybrid_share: I(0.2, 0.1, 0.3, 'share', 'share of a new project written in Rust from day one, hybrid strategy'),
+  port_fixed_h: I(80, 30, 300, 'h per port', 'one-off human setup for any port: toolchain, CI, build, FFI or service boundary (agents take this over, so it halves)'),
+  // Human work agents do not remove (human.ts). See reports/Agent code checking cost evidence.md.
+  port_floor_h: I(160, 80, 480, 'h per port',
+    'people\'s hours per port that do not fall as agents improve: change approval and cutover sign-off, security and compliance review, ops readiness and on-call handover, staged-rollout approvals, downstream retesting. Paced by people, not agents (Anthropic Messages API port, British Airways/AWS Transform, Google migrations); no source gives hours'),
+  oracle_h_kloc: I(10, 4, 30, 'h/KLOC at no tests',
+    'people\'s hours per KLOC to build the tests and differential harness that oracle assumes, where none exist: deciding what correct behaviour is. Tests ~25-40% of build effort (recalled), humans keep ~0.15 of it with agents writing the tests'),
+  test_gap: I(0.5, 0.0, 1.0, 'share', 'share of a service\'s behaviour with no usable tests or shadow traffic; per service when known'),
+  team_size: I(4, 2, 8, 'engineers', 'porting team'),
+  reg_penalty_c: I(0.0, 0.0, 60.0, '$/KLOC/yr', 'regulatory/insurance cost of new memory-unsafe code (speculative)'),
+};
+
+// ---------------------------------------------------------------------------------------------
+// Languages. cpu and mem: production-adjusted cost per unit of work, C = 1.
+// prod: human hours per unit of functionality, experienced team, Java = 1.0.
+// lang_defect: relative rate of the language-dependent defect classes (type, API, memory,
+//   concurrency, undefined behaviour) that reach human checking in agent code, Java = 1.0. Only the
+//   lang_slice share of checking effort depends on it; the rest (behaviour, edge cases, misread
+//   specs) costs the same in any language. year.ts derives agent = (1 - lang_slice) + lang_slice * lang_defect.
+// sec: expected security-defect cost per KLOC-year at exposure 1.
+// prem: salary premium in 2026 over the enterprise's baseline engineer.
+// ---------------------------------------------------------------------------------------------
+                                                                                                       
+const base0 = I(0, 0, 0, 'share', 'baseline');
+
+const LANG                               = {
+  c: {
+    cpu: I(1.0, 1.0, 1.0, 'rel', 'reference'),
+    mem: I(1.0, 1.0, 1.0, 'rel', 'reference'),
+    prod: I(1.5, 1.2, 2.2, 'rel Java', 'manual memory, more code per feature'),
+    lang_defect: I(2.6, 1.8, 5.0, 'rel Java', 'LLM C: 4.13 security findings/KLOC vs 2.83 Python; memory CWEs only in C; UB passes the compiler. see reports/Agent code checking cost evidence.md'),
+    sec: I(300, 80, 1500, '$/KLOC/yr', 'memory-safety share of CVEs (~70%, Microsoft/Chromium); breach cost data'),
+    prem: I(0.0, -0.05, 0.10, 'share', 'salary surveys'),
+  },
+  rust: {
+    cpu: I(1.05, 1.0, 1.2, 'rel C', 'Pereira et al. time 1.04', 'recalled'),
+    mem: I(1.1, 1.0, 1.5, 'rel C', 'Pereira et al. memory ~1.5'),
+    prod: I(1.1, 0.9, 1.5, 'rel Java', 'Google: Rust teams about as productive as Go teams'),
+    lang_defect: I(0.6, 0.3, 1.0, 'rel Java', 'compiler catches type/API/memory/concurrency defects; top SWE-bench Multilingual resolve rate; assumes forbid(unsafe_code). see reports/Agent code checking cost evidence.md'),
+    sec: I(30, 5, 100, '$/KLOC/yr', 'Android memory-safety vuln decline with Rust'),
+    prem: I(0.08, 0.0, 0.20, 'share', 'salary surveys'),
+  },
+  go: {
+    cpu: I(2.0, 1.3, 3.0, 'rel C', 'Pereira et al. time 2.83 as high'),
+    mem: I(1.8, 1.1, 3.0, 'rel C', 'GC headroom'),
+    prod: I(0.95, 0.8, 1.1, 'rel Java', ''),
+    lang_defect: I(1.0, 0.7, 1.5, 'rel Java', 'typed but weak agentic resolve rates (SWE-bench Multilingual 31%). see reports/Agent code checking cost evidence.md'),
+    sec: I(40, 10, 150, '$/KLOC/yr', 'memory safe; non-memory defect classes remain'),
+    prem: base0,
+  },
+  java: {
+    cpu: I(1.8, 1.2, 2.5, 'rel C', 'Pereira et al. time 1.89'),
+    mem: I(4.0, 2.0, 6.0, 'rel C', 'Pereira et al. memory ~6 as high; heap headroom'),
+    prod: I(1.0, 1.0, 1.0, 'rel Java', 'reference'),
+    lang_defect: I(1.0, 0.7, 1.3, 'rel Java', 'reference'),
+    sec: I(40, 10, 150, '$/KLOC/yr', ''),
+    prem: base0,
+  },
+  csharp: {
+    cpu: I(1.8, 1.2, 3.0, 'rel C', 'Pereira et al. time 3.14 as high'),
+    mem: I(3.0, 1.5, 5.0, 'rel C', ''),
+    prod: I(0.95, 0.8, 1.1, 'rel Java', ''),
+    lang_defect: I(1.0, 0.7, 1.3, 'rel Java', ''),
+    sec: I(40, 10, 150, '$/KLOC/yr', ''),
+    prem: base0,
+  },
+  node: {
+    cpu: I(3.5, 1.8, 6.5, 'rel C', 'Pereira et al. JS time 6.52 as high'),
+    mem: I(4.0, 2.0, 6.0, 'rel C', 'Pereira et al. JS memory 4.59'),
+    prod: I(0.8, 0.6, 1.0, 'rel Java', ''),
+    lang_defect: I(1.4, 1.0, 2.0, 'rel Java', 'errors surface at run time; JS/TS 35% on SWE-bench Multilingual. see reports/Agent code checking cost evidence.md'),
+    sec: I(50, 10, 200, '$/KLOC/yr', 'dependency supply-chain exposure'),
+    prem: base0,
+  },
+  python: {
+    cpu: I(25, 8, 70, 'rel C', 'Pereira et al. time 71.9 as high; native libs pull real services down'),
+    mem: I(3.0, 1.5, 5.0, 'rel C', 'Pereira et al. memory 2.8'),
+    prod: I(0.75, 0.5, 1.0, 'rel Java', 'fast for humans to write and read'),
+    lang_defect: I(1.2, 0.9, 1.8, 'rel Java', 'type checkers would catch 16-30% of LLM Python defects; tests carry the check. see reports/Agent code checking cost evidence.md'),
+    sec: I(40, 10, 150, '$/KLOC/yr', ''),
+    prem: base0,
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// Trends by calendar year. The AI pace itself (agent share and the halving times) is in pace.ts.
+// ---------------------------------------------------------------------------------------------
+const TRENDS = {
+  review_end: I(2028.5, 2027.5, 2030.0, 'year',
+    'after this, humans no longer find bugs in frontier agent code by reading it, so unfamiliarity with Rust stops costing review effort (author\'s estimate)'),
+  prem_decay: I(0.10, 0.0, 0.25, '/yr', 'Rust salary premium decline as supply grows'),
+};
+
+// Which global inputs each halving time (pace.ts) moves.
+const DECAY = {
+  halve_compute: ['agent_cost_kloc'],          // agent compute per KLOC; price per unit of capability has fallen ~10x/yr or faster (Epoch AI, recalled)
+  halve_review: ['resid_port', 'port_fixed_h'],  // human hours per ported KLOC and per port; tracks agent reliability
+  halve_defects: ['port_defects_kloc', 'oracle_h_kloc'],  // port defects per KLOC that reach testing; people's hours to pin down correct behaviour
+  halve_dual_run: ['dual_run'],                // years of side-by-side running at cutover
+}                                                         ;
+
+// Workload shapes: compute = share of the bill that is servers; mem_bound = share of fleet sizing
+// set by memory, not CPU; f = share of CPU (and heap) in the service's own code, not native libs,
+// kernel or I/O; fmem = share of memory held by the service's own code, when it differs from f
+// (near 1 for a managed-runtime heap).
+                                                                                        
+const SHAPES                              = {
+  cpu_bound: { compute: 0.8, mem_bound: 0.2, f: 0.7 },
+  mixed: { compute: 0.6, mem_bound: 0.4, f: 0.5 },
+  io_bound: { compute: 0.5, mem_bound: 0.3, f: 0.2 },
+  memory_bound: { compute: 0.7, mem_bound: 0.75, f: 0.4, fmem: 0.9 },   // servers sized by RAM: caches, sessions, big heaps
+};
+
+// Existing services (port question). All placeholder archetypes.
+//   spend: attributable infra $/yr today; exposure: 1 = internet-facing, untrusted input; 0 = isolated batch
+                                                                                                                                                     
+const SERVICES                                = {
+  py_data_service: { desc: 'Python CPU-heavy data processing service', lang: 'python', kloc: 30, spend: 800_000, compute: 0.8, mem_bound: 0.3, f: 0.6, exposure: 0.5, life: 6, growth: 0.15 },
+  java_core_api: { desc: 'Java high-throughput customer API', lang: 'java', kloc: 150, spend: 2_000_000, compute: 0.6, mem_bound: 0.5, f: 0.7, exposure: 1.0, life: 8, growth: 0.10 },
+  java_batch_etl: { desc: 'Java batch ETL', lang: 'java', kloc: 80, spend: 1_200_000, compute: 0.85, mem_bound: 0.6, f: 0.5, exposure: 0.1, life: 6, growth: 0.10 },
+  node_gateway: { desc: 'Node API gateway / BFF', lang: 'node', kloc: 40, spend: 300_000, compute: 0.7, mem_bound: 0.4, f: 0.6, exposure: 1.0, life: 5, growth: 0.10 },
+  go_microservice: { desc: 'Go I/O-bound microservice', lang: 'go', kloc: 20, spend: 60_000, compute: 0.5, mem_bound: 0.3, f: 0.3, exposure: 1.0, life: 5, growth: 0.05 },
+  py_internal_tool: { desc: 'Python internal CRUD tool', lang: 'python', kloc: 15, spend: 10_000, compute: 0.4, mem_bound: 0.3, f: 0.2, exposure: 0.2, life: 5, growth: 0.0 },
+};
+
+// New server-side projects where Rust/C is a workable alternative.
+//   spend_median, spend_sigma: lognormal mature spend if the project survives
+//   p_kill: probability it is shut down at year 2; ramp_years: years to reach mature spend
+//   share: weight in a typical mix of new projects
+                                                                                                                               
+                                                                                      
+const PROJECTS                                = {
+  internal_service: { desc: 'Internal business service', lang: 'python', kloc: 10, spend_median: 15_000, spend_sigma: 1.0, p_kill: 0.3, ramp_years: 1, compute: 0.5, mem_bound: 0.3, f: 0.3, exposure: 0.3, life: 6, share: 0.45 },
+  customer_api: { desc: 'Customer-facing API', lang: 'java', kloc: 40, spend_median: 150_000, spend_sigma: 1.2, p_kill: 0.25, ramp_years: 2, compute: 0.6, mem_bound: 0.5, f: 0.6, exposure: 1.0, life: 8, share: 0.30 },
+  data_pipeline: { desc: 'Data / stream processing pipeline', lang: 'python', kloc: 25, spend_median: 300_000, spend_sigma: 1.3, p_kill: 0.2, ramp_years: 2, compute: 0.8, mem_bound: 0.3, f: 0.5, exposure: 0.2, life: 7, share: 0.15 },
+  infra_component: { desc: 'Infrastructure component (proxy, queue, storage)', lang: 'go', kloc: 60, spend_median: 1_000_000, spend_sigma: 1.0, p_kill: 0.15, ramp_years: 2, compute: 0.8, mem_bound: 0.4, f: 0.7, exposure: 1.0, life: 10, share: 0.10 },
+};
+
+// Shares of a service a partial port may take.
+const X_GRID = [0.02, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0];
+
+// ---------------------------------------------------------------------------------------------
+// Values: the numbers the model runs on, one per input.
+// ---------------------------------------------------------------------------------------------
+                                                                                   
+                                                                            
+                                             
+                                                 
+                                                          
+                                                         
+                                                                                                   
+                                                                  
+
+const pick =                   (o                  , f                                    ) =>
+  Object.fromEntries(Object.entries       (o).map(([k, i]) => [k, f(i, k)]))                     ;
+
+// The model's values. By default each input's base; `f` picks another value per input (a draw, a
+// low or high end), and gets the input and its name ('eng_rate', 'rust.prem', 'review_end').
+function params(f                                     = i => i.base)         {
+  const L = {}                                ;
+  for (const n of Object.keys(LANG)              ) L[n] = pick(LANG[n], (i, k) => f(i, `${n}.${k}`));
+  return { G: pick(GLOBAL, f), L, T: pick(TRENDS, f), DECAY, SHAPES, PROJECTS, X: X_GRID };
+}
+
+return {GLOBAL, LANG, TRENDS, DECAY, SHAPES, SERVICES, PROJECTS, X_GRID, params};
+})();
+__m["facade"] = (() => {
+// The model as the pages use it: one object holding the inputs, with plain functions of a
+// service (or project), a year and the AI pace. Entry point of the bundle explorer/build.ts makes.
+const { START, atYear } = __m["year"];
+const { savingShare, bilingualTax } = __m["saving"];
+const { portNpv, thresholds, breakeven } = __m["port"];
+const { projectSplit } = __m["project"];
+const { portTiming } = __m["timing"];
+const { agentShare } = __m["pace"];
+                                                              
+                                      
+                                         
+                                            
+                                           
+
+const { pace } = __m["pace"];
+const { params } = __m["inputs"];
+
+                                                        
+
+function PathModel(P        ) {
+  return {
+    share: (y        , S      ) => agentShare(y, S),
+    npv: (svc         , x        , y        , S      , cache            ) => portNpv(P, svc, x, y, S, cache),
+    thresholds: (svc         , y        , S      , cache            ) => thresholds(P, svc, y, S, cache),
+    // Share of the server bill a full port removes (realizability included).
+    saving: (svc     , S      ) => { const { g, L } = atYear(P, START, S); return savingShare(svc.lang, svc.tgt, svc, 1, g.realizability, g, L); },
+    // Yearly language tax per 1,000 lines: the part of the bill a full port would remove.
+    tax: (svc                                       , S      ) => {
+      const { g, L } = atYear(P, START, S);
+      return svc.spend * savingShare(svc.lang, svc.tgt, svc, 1, g.realizability, g, L) / svc.kloc;
+    },
+    bilingual: (x        ) => bilingualTax(x, P.G),
+    breakeven: (svc         , y        , S      , cache            , partial = false) => breakeven(P, svc, y, S, partial, cache),
+    // First and best start dates for a service retired at `retire` (timing.ts).
+    timing: (svc         , retire        , S      , partial = false, cache            ) => portTiming(P, svc, retire, S, partial, undefined, cache),
+    project: (proj         , tgt          , bill        , y        , S      , cache            ) =>
+      projectSplit(P, proj, tgt, bill, y, S, cache),
+  };
+}
+
+return {pace, params, PathModel};
+})();
+return __m["facade"];
+})();</script>
+<script>
+{
+const P = {"G":{"discount_rate":0.08,"eng_rate":110,"h_new":250,"maint_frac":0.15,"port_frac":0.5,"overrun_human":1.5,"p_fail_human":0.17,"sunk":0.6,"resid_build":0.15,"resid_port":0.08,"agent_cost_kloc":150,"overrun_agent":1.3,"p_fail_agent":0.03,"lang_slice":0.25,"port_defects_kloc":5,"oracle":0.9,"escape_cost":4000,"rust_review_penalty":0.3,"dual_run":0.25,"realizability":0.7,"realizability_new":0.9,"ramp":0.5,"ramp_halflife":0.5,"bilingual":0.15,"hotspot_a":0.3,"hotspot_a_mem":0.8,"hybrid_share":0.2,"port_fixed_h":80,"port_floor_h":160,"oracle_h_kloc":10,"test_gap":0.5,"team_size":4,"reg_penalty_c":0},"L":{"c":{"cpu":1,"mem":1,"prod":1.5,"lang_defect":2.6,"sec":300,"prem":0},"rust":{"cpu":1.05,"mem":1.1,"prod":1.1,"lang_defect":0.6,"sec":30,"prem":0.08},"go":{"cpu":2,"mem":1.8,"prod":0.95,"lang_defect":1,"sec":40,"prem":0},"java":{"cpu":1.8,"mem":4,"prod":1,"lang_defect":1,"sec":40,"prem":0},"csharp":{"cpu":1.8,"mem":3,"prod":0.95,"lang_defect":1,"sec":40,"prem":0},"node":{"cpu":3.5,"mem":4,"prod":0.8,"lang_defect":1.4,"sec":50,"prem":0},"python":{"cpu":25,"mem":3,"prod":0.75,"lang_defect":1.2,"sec":40,"prem":0}},"T":{"review_end":2028.5,"prem_decay":0.1},"DECAY":{"halve_compute":["agent_cost_kloc"],"halve_review":["resid_port","port_fixed_h"],"halve_defects":["port_defects_kloc","oracle_h_kloc"],"halve_dual_run":["dual_run"]},"SHAPES":{"cpu_bound":{"compute":0.8,"mem_bound":0.2,"f":0.7},"mixed":{"compute":0.6,"mem_bound":0.4,"f":0.5},"io_bound":{"compute":0.5,"mem_bound":0.3,"f":0.2},"memory_bound":{"compute":0.7,"mem_bound":0.75,"f":0.4,"fmem":0.9}},"PROJECTS":{"internal_service":{"desc":"Internal business service","lang":"python","kloc":10,"spend_median":15000,"spend_sigma":1,"p_kill":0.3,"ramp_years":1,"compute":0.5,"mem_bound":0.3,"f":0.3,"exposure":0.3,"life":6,"share":0.45},"customer_api":{"desc":"Customer-facing API","lang":"java","kloc":40,"spend_median":150000,"spend_sigma":1.2,"p_kill":0.25,"ramp_years":2,"compute":0.6,"mem_bound":0.5,"f":0.6,"exposure":1,"life":8,"share":0.3},"data_pipeline":{"desc":"Data / stream processing pipeline","lang":"python","kloc":25,"spend_median":300000,"spend_sigma":1.3,"p_kill":0.2,"ramp_years":2,"compute":0.8,"mem_bound":0.3,"f":0.5,"exposure":0.2,"life":7,"share":0.15},"infra_component":{"desc":"Infrastructure component (proxy, queue, storage)","lang":"go","kloc":60,"spend_median":1000000,"spend_sigma":1,"p_kill":0.15,"ramp_years":2,"compute":0.8,"mem_bound":0.4,"f":0.7,"exposure":1,"life":10,"share":0.1}},"X":[0.02,0.05,0.1,0.15,0.2,0.3,0.4,0.5,0.7,1]};
+const M = PathModel(P);
+const $ = i => document.getElementById(i);
+const PRE = {
+  'p-exp': {'doubling': 2.8, 'costs-fall': true},
+  'p-7': {'doubling': 7, 'costs-fall': true},
+  'p-slow': {'doubling': 12, 'costs-fall': true},
+  'p-flat': {'doubling': 2.8, 'costs-fall': false},
+};
+const LN9 = Math.log(9), TODAY = 2027;
+const X0 = 2024, X1 = 2036, Y0 = 100, Y1 = 500000, NOW = 2026.96;
+const LANG = {java: 'Java', csharp: 'C#', go: 'Go', node: 'Node.js', python: 'Python'};
+const REG = ['Leave it alone', 'Port the hot path', 'Port all of it'];
+const dollars = v => '$' + Math.round(v).toLocaleString('en-US');
+const money = v => v >= 1e6 ? '$' + (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1000 ? '$' + (v / 1000).toFixed(v < 1e4 ? 1 : 0).replace(/\.0$/, '') + 'k' : '$' + Math.round(v);
+let rows = [];
+
+// Agent capability: the level is fixed by measurement, not asked; model/pace.ts holds the anchor (T99 was
+// 25 min in January 2026, "Past the ceiling", carried forward at 2.8 months a doubling to today). Port work is
+// decomposed into tasks with a median of 35 min; agents take tasks within T99. Only the doubling time D is asked.
+function progress() {
+  const m = +$('doubling').value, p = pace(m);
+  return {mid: p.mid, spr: 2 * LN9 / p.k, k: p.k, m};
+}
+// The model's own pace(), so the page gets every field the model reads (the leftover costs fall at
+// multiples of the doubling time; see model/pace.ts).
+const settings = () => pace(+$('doubling').value, $('costs-fall').checked);
+// Named zones on the bill scale, so readers can talk about "the busy-services zone" as well as dollars.
+const ZONES = [
+  {lo: 100, hi: 1000, name: 'Back office', eg: 'internal tools'},
+  {lo: 1000, hi: 5000, name: 'Business apps', eg: 'most B2B software'},
+  {lo: 5000, hi: 30000, name: 'Busy services', eg: 'consumer apps and public APIs'},
+  {lo: 30000, hi: 150000, name: 'Heavy compute', eg: 'data pipelines, ad bidding, search'},
+  {lo: 150000, hi: 500000, name: 'Hyperscale', eg: 'core services at the largest platforms'},
+];
+const zoneOf = v => ZONES.find(z => v >= z.lo && v < z.hi) || (v >= 500000 ? ZONES[4] : ZONES[0]);
+// Rough $/KLOC/yr ranges by kind of service: rough estimates, not measurements.
+const KIND = [
+  {id: 'internal', name: 'Internal tool or back-office app', lo: 150, hi: 1500, typ: 500, shape: 'io_bound', eg: 'about $25,000 a year for 50,000 lines'},
+  {id: 'saas', name: 'Business software (B2B SaaS) backend', lo: 800, hi: 6000, typ: 2500, shape: 'mixed', eg: 'about $250,000 a year for 100,000 lines'},
+  {id: 'consumer', name: 'Busy consumer app or public API', lo: 5000, hi: 40000, typ: 13000, shape: 'mixed', eg: 'about $650,000 a year for 50,000 lines'},
+  {id: 'pipeline', name: 'Data pipeline or stream processing', lo: 8000, hi: 80000, typ: 25000, shape: 'cpu_bound', eg: 'about $750,000 a year for 30,000 lines'},
+  {id: 'realtime', name: 'Ad bidding, search or ranking', lo: 30000, hi: 300000, typ: 100000, shape: 'cpu_bound', eg: 'about $5 million a year for 50,000 lines'},
+  {id: 'platform', name: 'Core service at a very large platform', lo: 100000, hi: 500000, typ: 250000, shape: 'mixed', eg: 'about $25 million a year for 100,000 lines'},
+];
+const kindOf = () => KIND.find(k => k.id === $('kind').value);
+$('kind').innerHTML = KIND.map(k => `<option value="${k.id}"${k.id === 'consumer' ? ' selected' : ''}>${k.name}</option>`).join('') + '<option value="own">None of these: I will enter the bill</option>';
+let billTyped = false;
+function fillKind() {
+  const k = kindOf(); if (!k) return;
+  $('shape').value = k.shape;
+  $('bill-total').value = Math.round(k.typ * kloc() / 1000) * 1000;
+}
+const lx = v => ((Math.log10(v) - Math.log10(Y0)) / (Math.log10(Y1) - Math.log10(Y0)) * 100).toFixed(2) + '%';
+function drawKinds() {
+  const b = billPerK(), sel = $('kind').value;
+  $('kinds').innerHTML = KIND.map(k => `<button type="button" class="kr" data-k="${k.id}" aria-pressed="${k.id === sel}"><b>${k.name}</b><span class="kt"><i style="left:${lx(k.lo)};width:calc(${lx(k.hi)} - ${lx(k.lo)})"></i>${b >= Y0 && b <= Y1 ? `<u style="left:${lx(b)}"></u>` : ''}</span><small>${money(k.lo)} to ${money(k.hi)}${k.hi >= Y1 ? ' or more' : ''} per 1,000 lines a year; for example ${k.eg}.</small></button>`).join('');
+  $('kax').innerHTML = [100, 1000, 1e4, 1e5].map(v => `<span style="left:${lx(v)}">${money(v)}</span>`).join('');
+}
+$('kinds').addEventListener('click', e => { const r = e.target.closest('.kr'); if (!r) return; $('kind').value = r.dataset.k; billTyped = false; fillKind(); update(); });
+$('kind').addEventListener('input', () => { billTyped = false; fillKind(); });
+$('kloc').addEventListener('input', () => { if (!billTyped) fillKind(); });
+$('bill-total').addEventListener('input', () => { billTyped = true; });
+const kloc = () => Math.min(2000, Math.max(2, +$('kloc').value || 50));
+const billPerK = () => Math.max(0, +$('bill-total').value || 0) / kloc();
+function service() {
+  const {compute: c, mem_bound: m, f, fmem = f} = P.SHAPES[$('shape').value];
+  return {lang: $('lang').value, tgt: $('tgt').value, kloc: kloc(), exposure: 0.5,
+    life: +$('life').value, growth: +$('gr').value / 100, compute: c, mem_bound: m, f, fmem, newTeam: $('nt').checked};
+}
+const region = (v, r) => v < r.hot ? 0 : v < r.all ? 1 : 2;
+
+function compute() {
+  const S = settings(), svc = service(), cache = new Map();
+  rows = [];
+  for (let y = X0; y <= X1 + 1e-9; y += 0.1) rows.push(Object.assign({y}, M.thresholds(svc, y, S, cache)));
+  const at = y => rows.reduce((a, b) => Math.abs(b.y - y) < Math.abs(a.y - y) ? b : a);
+  // Headline: the year the hot-path band closes (port all within 25% of the first port).
+  const close = rows.find(r => r.y >= NOW && r.all <= r.hot * 1.25);
+  $('find').innerHTML = !close
+    ? `On these answers, porting only the busiest part of a service stays the best choice for mid-sized bills through ${X1}.`
+    : close.y < TODAY
+    ? `On these answers, porting only the busiest part of a service is <b>already</b> no better than porting all of it. The choice is to port all of it or leave it alone.`
+    : `On these answers, porting only the busiest part of a service stops being worth it from <b>${when(close.y)}</b>. From then on, the choice is to port all of it or leave it alone.`;
+  // Timeline for the reader's bill.
+  const bill = billPerK(), yrs = [];
+  for (let y = TODAY; y <= 2034; y++) yrs.push([y, region(bill, at(y))]);
+  $('tl').innerHTML = yrs.map(([y, k]) => `<div class="k${k}">${y}<small>${['Leave','Hot path','All'][k]}</small></div>`).join('');
+  const first = yrs.find(([, k]) => k === 2), at$ = `A full port could cut about ${dollars(bill * share())} a year from each 1,000 lines' bill of ${dollars(bill)} (${zoneOf(bill).name} zone). At that, `;
+  $('tlnote').textContent = bill <= 0 ? 'Enter what the service costs to run each year to see the best choice for it, year by year.'
+    : first && first[0] === yrs[0][0] ? at$ + `porting all of it already pays in ${first[0]}.`
+    : first ? at$ + `the best choice in ${yrs[0][0]} is to ${REG[yrs[0][1]].toLowerCase()}. Porting all of it pays from ${first[0]}.`
+    : at$ + `porting all of it does not pay by 2034. The best choice in that year is to ${REG[yrs[yrs.length - 1][1]].toLowerCase()}.`;
+  drawGap();
+  drawKinds();
+  draw();
+}
+
+// Share of the bill a full port saves, as in the model's saving() at x = 1 (all of the code ported).
+const SHAPE = {cpu_bound: 'a processor-heavy service', mixed: 'a service with a mixed workload', io_bound: 'a service that mostly waits on other systems', memory_bound: 'a service whose servers are sized by memory'};
+const ratio = r => `${+r.toFixed(r < 10 ? 1 : 0)} times`;
+// Share of the bill a full port to t cuts, for a language and workload.
+const TN = {rust: 'Rust', c: 'C'}, tn = () => TN[$('tgt').value];
+function share(l = $('lang').value, shape = $('shape').value, t = $('tgt').value) {
+  return M.saving({lang: l, tgt: t, ...P.SHAPES[shape]}, pace(2.8));
+}
+function drawGap() {
+  const shape = $('shape').value, R = P.L[$('tgt').value], sel = $('lang').value;
+  const rows = Object.keys(LANG).map(l => {
+    const L = P.L[l], rc = L.cpu / R.cpu, rm = L.mem / R.mem;
+    const save = share(l, shape), sr = share(l, shape, 'rust'), sc = share(l, shape, 'c');
+    return {l, rc, rm, save, sr, sc};
+  }).sort((a, b) => b.save - a.save);
+  const top = rows[0].save;
+  $('gap-shape').textContent = SHAPE[shape];
+  $('gap').innerHTML = rows.map(r => `<div class="gr${r.l === sel ? ' on' : ''}" role="listitem"><b>${LANG[r.l]}</b><div class="bar" style="width:${(r.save / top * 100).toFixed(1)}%"></div><small>A full port saves about ${Math.round(r.save * 100)}% of the bill. Running the same work, it uses ${ratio(r.rc)} the processor time and ${ratio(r.rm)} the memory of ${tn()}. Porting to C instead of Rust would save ${Math.abs(Math.round((r.sc - r.sr) * 1000) / 10)} points ${r.sc >= r.sr ? 'more' : 'less'}.</small></div>`).join('');
+  rustOrC();
+}
+
+function draw() {
+  const svg = $('chart'), W = svg.clientWidth, H = svg.clientHeight;
+  if (!W || !rows.length) return;
+  const narrow = W < 560, ml = narrow ? 52 : 64, mr = narrow ? 30 : 118, mt = 34, mb = 46;
+  const sx = y => ml + (y - X0) / (X1 - X0) * (W - ml - mr);
+  // The y-axis is what a full port could cut: every bill-space value v is drawn at v * sh.
+  const sh = share(), CY0 = 10, CY1 = 200000;
+  const sy = v => mt + (1 - (Math.log10(Math.min(Math.max(v * sh, CY0), CY1)) - Math.log10(CY0)) / (Math.log10(CY1) - Math.log10(CY0))) * (H - mt - mb);
+  const top = mt, bot = H - mb;
+  const ph = rows.map(r => [sx(r.y), sy(r.hot)]), pa = rows.map(r => [sx(r.y), sy(r.all)]);
+  const pts = a => a.map(p => p.map(n => n.toFixed(1)).join(',')).join(' ');
+  let s = '';
+  s += `<rect x="${ml}" y="${top}" width="${W - ml - mr}" height="${bot - top}" fill="var(--r0)"/>`;
+  s += `<polygon fill="var(--r1)" points="${sx(X0)},${top} ${pts(ph)} ${sx(X1)},${top}"/>`;
+  s += `<polygon fill="var(--r2)" points="${sx(X0)},${top} ${pts(pa)} ${sx(X1)},${top}"/>`;
+  for (const t of [10, 100, 1000, 1e4, 1e5]) {
+    const y = sy(t / sh);
+    s += `<line x1="${ml}" x2="${W - mr}" y1="${y}" y2="${y}" stroke="var(--bg)" stroke-opacity=".55"/>`;
+    s += `<text class="tick" x="${ml - 8}" y="${y + (narrow ? 5 : 1)}" text-anchor="end">${money(t)}</text>`;
+    if (!narrow && t > CY0) s += `<text class="tick sub" x="${ml - 8}" y="${y + 15}" text-anchor="end">${money(t * kloc())}</text>`;
+  }
+  for (let y = X0; y <= X1; y += narrow ? 4 : 2) s += `<text class="tick" x="${sx(y)}" y="${bot + 22}" text-anchor="${y === X1 ? 'end' : 'middle'}">${y}</text>`;
+  s += `<text class="ttl" x="${ml}" y="${top - 12}">${narrow ? `What a port could cut each year, per 1,000 lines of ${LANG[$('lang').value]}` : `What a ${tn()} port could cut each year, per 1,000 lines of ${LANG[$('lang').value]}; grey: whole service`}</text>`;
+  s += `<text class="ttl" x="${(ml + W - mr) / 2}" y="${H - 4}" text-anchor="middle">Year you decide</text>`;
+  // Today.
+  s += `<line x1="${sx(NOW)}" x2="${sx(NOW)}" y1="${top}" y2="${bot}" stroke="var(--ink)" stroke-width="1.5"/>`;
+  s += `<text x="${sx(NOW) + 6}" y="${bot - 8}" class="ttl">now</text>`;
+  // Region labels at the year each band is tallest.
+  const billY = sy(billPerK()), clear = m => Math.abs(m + 0 - billY) > 22;
+  const band = [r => [sy(r.hot), bot], r => [sy(r.all), sy(r.hot)], r => [top, sy(r.all)]];
+  band.forEach((f, k) => {
+    let best = null; const hw = REG[k].length * 5.2 + 8;
+    for (const r of rows) {
+      if (sx(r.y) < ml + hw || sx(r.y) > W - mr - hw) continue;
+      const [a, b] = f(r), h = b - a;
+      let m = (a + b) / 2;
+      if (!clear(m)) m = billY + (m < billY ? -24 : 24);
+      if (m - 12 < a || m + 8 > b) continue;
+      if (!best || h > best.h) best = {h, x: sx(r.y), m};
+    }
+    if (best && best.h > 30) s += `<text class="lab${k === 2 ? ' on2' : ''}" x="${best.x}" y="${best.m + 6}" text-anchor="middle">${REG[k]}</text>`;
+  });
+  // Zone brackets outside the plot's right edge.
+  const yourZone = billPerK() > 0 ? zoneOf(billPerK()) : null;
+  for (const z of ZONES) {
+    const a = sy(z.hi) + 2, b = sy(z.lo) - 2, x = W - mr + 8, m = (a + b) / 2, on = z === yourZone;
+    s += `<path d="M${x - 4},${a} H${x} V${b} H${x - 4}" fill="none" stroke="var(--ink)" stroke-opacity="${on ? 1 : .7}" stroke-width="${on ? 2.5 : 1.5}"/>`;
+    if (narrow && !on) continue;
+    s += narrow
+      ? `<text class="zone${on ? ' on' : ''}" transform="translate(${x + 12},${m}) rotate(-90)" text-anchor="middle">${z.name}</text>`
+      : `<text class="zone${on ? ' on' : ''}" x="${x + 8}" y="${m + 4}">${z.name}</text>`;
+  }
+  // The chosen kind of service: a bracket on the left edge.
+  const kd = kindOf();
+  if (kd) { const a = sy(kd.hi), b = sy(kd.lo);
+    s += `<rect x="${ml}" y="${a}" width="7" height="${b - a}" rx="2" fill="var(--ink)" fill-opacity=".55"><title>${kd.name}: bills of ${money(kd.lo)} to ${money(kd.hi)} per 1,000 lines, of which a port could cut ${money(kd.lo * sh)} to ${money(kd.hi * sh)}</title></rect>`; }
+  // The reader's bill.
+  const bill = billPerK();
+  if (bill * sh >= CY0 && bill * sh <= CY1) {
+    s += `<line x1="${ml}" x2="${W - mr}" y1="${sy(bill)}" y2="${sy(bill)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 5"/>`;
+    s += `<text x="${W - mr - 4}" y="${sy(bill) - 8}" text-anchor="end" class="ttl">Your service</text>`;
+  }
+  s += `<line id="cx" y1="${top}" y2="${bot}" stroke="var(--ink)" stroke-opacity="0" />`;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = s;
+  svg._sx = sx; svg._ml = ml; svg._mr = mr;
+}
+
+function hover(e) {
+  const svg = $('chart'), box = svg.getBoundingClientRect(), x = e.clientX - box.left, tip = $('tip');
+  const W = svg.clientWidth, y = X0 + (x - svg._ml) / (W - svg._ml - svg._mr) * (X1 - X0);
+  if (y < X0 || y > X1) { tip.style.opacity = 0; return; }
+  const r = rows[Math.round((y - X0) / 0.1)], cx = $('cx');
+  cx.setAttribute('x1', x); cx.setAttribute('x2', x); cx.setAttribute('stroke-opacity', .5);
+  const sh = share(), th = v => isFinite(v) ? `${money(v * sh)} (a bill of ${money(v)})` : 'never';
+  tip.innerHTML = `<b>Deciding in ${r.y.toFixed(1)}</b><br>Port the hot path above ${th(r.hot)}<br>Port all of it above ${th(r.all)}`;
+  tip.style.opacity = 1;
+  tip.style.left = Math.min(x + 14, W - 250) + 'px';
+  tip.style.top = '40px';
+}
+
+const when = y => { const f = y - Math.floor(y + 1e-9); return (f < 1 / 3 ? 'early ' : f < 2 / 3 ? 'the middle of ' : 'late ') + Math.floor(y + 1e-9); };
+const say = (id, text) => { $('o-' + id).textContent = text; if ($(id).type === 'range') $(id).setAttribute('aria-valuetext', text); };
+function rustOrC() {
+  const l = $('lang').value, sh = $('shape').value, sr = share(l, sh, 'rust'), sc = share(l, sh, 'c'), Lc = P.L.c, Lr = P.L.rust;
+  const d = Math.max(1, Math.round(Math.abs(sc - sr) * 100));
+  $('rc').textContent = `For ${SHAPE[sh]} in ${LANG[l]}, a full port to Rust cuts about ${Math.round(sr * 100)}% of the bill and a port to C about ${Math.round(sc * 100)}%. The big step is leaving ${LANG[l]}; choosing between the two fast languages moves the saving by about ${d} point${d > 1 ? 's' : ''}. What separates them is the cost of trusting the code. The model assumes C lets about ${+(Lc.lang_defect / Lr.lang_defect).toFixed(1)} times as many type, memory and undefined-behavior defects through to human review as Rust, and puts the yearly cost of security fixes at $${Lc.sec} per 1,000 lines of C against $${Lr.sec} for Rust. C can still be the right call for a small, stable, heavily tested hot path, such as a codec, a parser or a matching engine, where the team can soak-test it and every last percent of speed counts. Switch the port language above to see how the chart moves.`;
+}
+function labels() {
+  document.querySelectorAll('.tn').forEach(e => e.textContent = tn());
+  say('tgt', $('tgt').value === 'c' ? 'The chart shows ports to C, with its extra checking and security costs.' : 'The chart shows ports to Rust.');
+  const p = progress(), yrs = +p.spr.toFixed(1) + (p.spr === 1 ? ' year' : ' years');
+  say('doubling', `It doubles every ${p.m} months.`);
+  $('o-pace').textContent = `So agents ${p.mid < TODAY ? 'could do' : 'can do'} half of a port's work from ${when(p.mid)}, and nine tenths of it from ${when(p.mid + p.spr / 2)}.`;
+  const mo = n => { const m = n * +$('doubling').value; return m === 12 ? 'year' : m >= 12 ? `${+(m / 12).toFixed(1)} years` : `${+m.toFixed(1)} months`; };
+  $('o-costs').textContent = $('costs-fall').checked
+    ? `With a doubling every ${$('doubling').value} months: the agents' running cost halves every ${mo(1)}, the hours engineers spend checking their work every ${mo(2)}, and both the bugs that reach customers and the side-by-side period every ${mo(4)}. Running cost follows the agents most closely; bugs and switch-overs also depend on people and process, so they fall more slowly.`
+    : 'These costs stay at today\'s level: about $150 of agent time for every 1,000 lines, the engineer checking time a port needs today, bugs that cost about $4,000 each when they reach customers, and three months of running both versions.';
+  const k = kloc(), bill = billPerK();
+  { const k = kindOf(); say('kind', k ? `Typically ${money(k.lo)} to ${money(k.hi)}${k.hi >= Y1 ? ' or more' : ''} a year per 1,000 lines; the band on the chart's left edge marks this range.` : 'Enter the yearly cost below.'); }
+  say('kloc', `The service is about ${(k * 1000).toLocaleString('en-US')} lines of code.`);
+  say('bill-total', bill > 0 ? `That is ${dollars(bill)} a year for every 1,000 lines of code. That puts it in the ${zoneOf(bill).name} zone, with ${zoneOf(bill).eg}. In ${LANG[$('lang').value]}, with this workload, a full ${tn()} port could cut about ${Math.round(share() * 100)}% of it: ${dollars(bill * share())} per 1,000 lines a year. That is where the dashed line sits.` : 'Enter a yearly cost to see your service on the chart.');
+  say('life', `The service runs for ${$('life').value} more years.`);
+  say('gr', +$('gr').value ? `Its bill grows about ${$('gr').value}% a year.` : 'Its bill stays the same each year.');
+  for (const id in PRE) $(id).setAttribute('aria-pressed', Object.entries(PRE[id]).every(([k, v]) => v === !!v ? $(k).checked === v : +$(k).value === v));
+}
+let raf = 0;
+function update() { labels(); cancelAnimationFrame(raf); raf = requestAnimationFrame(compute); }
+
+for (const id in PRE) $(id).addEventListener('click', () => { for (const [k, v] of Object.entries(PRE[id])) { if (v === !!v) $(k).checked = v; else $(k).value = v; } update(); });
+document.querySelectorAll('input,select').forEach(el => el.addEventListener('input', update));
+const svgEl = $('chart');
+svgEl.addEventListener('pointermove', hover);
+svgEl.addEventListener('pointerleave', () => { $('tip').style.opacity = 0; const cx = $('cx'); if (cx) cx.setAttribute('stroke-opacity', 0); });
+const ro = new ResizeObserver(draw); ro.observe(svgEl);
+// Links from the article open the model set to one cell of its chart: #java-busy-services, or
+// #java-busy-services-slow for progress that slows to a doubling a year. The service is the
+// article's reference one: a mixed workload, 50,000 lines, six years left, a bill growing 10% a year,
+// a team new to Rust, and a bill at the middle of the zone.
+const ZMID = {'back-office': 300, 'business-apps': 2200, 'busy-services': 12000, 'heavy-compute': 67000, 'hyperscale': 270000};
+function fromHash() {
+  const m = /^#(python|node|java|go|csharp)-([a-z-]+?)(-slow)?$/.exec(location.hash);
+  if (!m || !ZMID[m[2]]) return;
+  const set = {lang: m[1], tgt: 'rust', shape: 'mixed', kloc: 50, kind: 'own', 'bill-total': ZMID[m[2]] * 50, life: 6, gr: 10, doubling: m[3] ? 12 : 2.8};
+  for (const [k, v] of Object.entries(set)) $(k).value = v;
+  $('nt').checked = true; $('costs-fall').checked = true; billTyped = true;
+}
+addEventListener('hashchange', () => { fromHash(); update(); });
+fromHash();
+update();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
